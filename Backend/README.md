@@ -1,5 +1,8 @@
 # ReuseConnect backend
 
+See the [product and technical brief](../docs/PRD.md) for Phase 1 scope,
+architecture, KPI definitions, and the production checklist.
+
 ## Run locally
 
 Install dependencies with `npm install`, configure `MONGODB_CONNECTION_STRING`

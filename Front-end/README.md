@@ -2,6 +2,9 @@
 
 Responsive React application for community donations and reuse.
 
+See the [product and technical brief](../docs/PRD.md) for product scope,
+architecture, and deployment requirements.
+
 ## Local development
 
 1. Install dependencies with `npm install`.
