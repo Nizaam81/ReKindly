@@ -545,7 +545,7 @@ function DonorDashboard({ user }) {
   const exportDonationHistory = useCallback(async () => {
     setExportingHistory(true);
     try {
-      await downloadDonationReport(donations, "reuseconnect-my-donations");
+      await downloadDonationReport(donations, "rekindly-my-donations");
       toast.success(`Downloaded ${donations.length} donation${donations.length === 1 ? "" : "s"}.`);
     } catch (requestError) {
       toast.error(requestError.message || "Could not download your donation history.");
@@ -1409,7 +1409,7 @@ function AdminDashboard({ user }) {
   const exportDonationReport = useCallback(async () => {
     setExportingReport(true);
     try {
-      await downloadDonationReport(donations, "reuseconnect-donations");
+      await downloadDonationReport(donations, "rekindly-donations");
       toast.success(`Exported ${donations.length} donation${donations.length === 1 ? "" : "s"}.`);
     } catch (requestError) {
       toast.error(requestError.message || "Could not export the donation report.");

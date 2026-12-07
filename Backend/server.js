@@ -9,7 +9,7 @@ try {
   assertJwtSecret();
   await connectDB();
   app.listen(port, () => {
-    console.log(`ReuseConnect API listening on port ${port}`);
+    console.log(`Rekindly API listening on port ${port}`);
   });
 } catch (error) {
   console.error("Application startup failed:", error);

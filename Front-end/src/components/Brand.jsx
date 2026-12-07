@@ -6,12 +6,12 @@ export default function Brand({ light = false }) {
     <Link
       className={`brand${light ? " brand--light" : ""}`}
       to="/"
-      aria-label="ReuseConnect home"
+      aria-label="Rekindly home"
     >
       <span className="brand__mark">
         <Recycle size={21} strokeWidth={2.2} />
       </span>
-      <span>reuse<span className="brand__strong">connect</span></span>
+      <span>Re<span className="brand__strong">kindly</span></span>
     </Link>
   );
 }

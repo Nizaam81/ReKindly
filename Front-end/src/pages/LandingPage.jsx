@@ -58,7 +58,7 @@ export default function LandingPage() {
             <span className="eyebrow"><span className="eyebrow__dot" />A kinder way to pass things on</span>
             <h1>Good things deserve <em>another round.</em></h1>
             <p className="hero__lead">
-              ReuseConnect brings your useful clothes and home essentials to
+              Rekindly brings your useful clothes and home essentials to
               verified community partners—with doorstep pickup and updates you
               can follow.
             </p>
@@ -149,7 +149,7 @@ export default function LandingPage() {
       <footer className="site-footer page-width">
         <Brand />
         <p>Less waste. More good in circulation.</p>
-        <span>© ReuseConnect</span>
+        <span>© Rekindly</span>
       </footer>
     </div>
   );

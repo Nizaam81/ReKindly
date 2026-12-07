@@ -1,8 +1,8 @@
-# ReuseConnect — Product and Technical Brief
+# Rekindly — Product and Technical Brief
 
 ## Product summary
 
-ReuseConnect is a responsive web platform that helps donors pass useful clothes
+Rekindly is a responsive web platform that helps donors pass useful clothes
 and household items to verified NGOs, orphanages, and individual beneficiaries.
 The platform coordinates doorstep pickup, status updates, and transparent
 handoffs. It does not process payments or arrange resale.

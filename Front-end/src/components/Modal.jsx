@@ -7,7 +7,7 @@ export default function Modal({ title, description, onClose, children }) {
     }}>
       <section className="modal-card" role="dialog" aria-modal="true" aria-label={title}>
         <button className="modal-close icon-button" type="button" onClick={onClose} aria-label="Close dialog"><X size={18} /></button>
-        <span className="eyebrow">ReuseConnect</span>
+        <span className="eyebrow">Rekindly</span>
         <h2>{title}</h2>
         <p className="modal-card__description">{description}</p>
         {children}

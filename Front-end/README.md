@@ -1,4 +1,4 @@
-# ReuseConnect frontend
+# Rekindly frontend
 
 Responsive React application for community donations and reuse.
 

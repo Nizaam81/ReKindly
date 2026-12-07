@@ -1,6 +1,6 @@
 import { LoaderCircle } from "lucide-react";
 
-export default function PageLoader({ label = "Loading ReuseConnect" }) {
+export default function PageLoader({ label = "Loading Rekindly" }) {
   return (
     <div className="page-loader" role="status">
       <LoaderCircle className="spinner" size={28} />

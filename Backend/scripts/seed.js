@@ -53,7 +53,7 @@ const seedAdmin = async () => {
   }
 
   await User.create({
-    fullName: process.env.ADMIN_NAME || "ReuseConnect Admin",
+    fullName: process.env.ADMIN_NAME || "Rekindly Admin",
     email,
     role: "admin",
     passwordHash: await hashPassword(password),

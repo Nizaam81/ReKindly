@@ -1,4 +1,4 @@
-# ReuseConnect backend
+# Rekindly backend
 
 See the [product and technical brief](../docs/PRD.md) for Phase 1 scope,
 architecture, KPI definitions, and the production checklist.

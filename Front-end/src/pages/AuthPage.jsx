@@ -43,7 +43,7 @@ export default function AuthPage() {
 
     try {
       await action.unwrap();
-      toast.success(isLogin ? "Welcome back!" : "Your ReuseConnect account is ready.");
+      toast.success(isLogin ? "Welcome back!" : "Your Rekindly account is ready.");
       navigate("/dashboard", { replace: true });
     } catch (error) {
       toast.error(error?.errors?.[0] || error?.message || "We couldn’t complete that request.");
@@ -154,7 +154,7 @@ export default function AuthPage() {
           </form>
 
           <p className="auth-terms">
-            By continuing, you agree to use ReuseConnect for community reuse—not resale.
+            By continuing, you agree to use Rekindly for community reuse—not resale.
           </p>
         </div>
       </div>

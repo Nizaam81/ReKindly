@@ -114,7 +114,7 @@ export default function PartnerDirectoryPage() {
             <h2>{partners.length === 0 ? "No verified partners yet." : "No partners match your search."}</h2>
             <p>
               {partners.length === 0
-                ? "Verified community partners will appear here as they join ReuseConnect."
+                ? "Verified community partners will appear here as they join Rekindly."
                 : "Try another name, area of work, or partner type."}
             </p>
             {partners.length > 0 && (
@@ -175,7 +175,7 @@ export default function PartnerDirectoryPage() {
       <footer className="site-footer page-width">
         <Brand />
         <p>Less waste. More good in circulation.</p>
-        <span>© ReuseConnect</span>
+        <span>© Rekindly</span>
       </footer>
     </div>
   );
