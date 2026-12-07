@@ -50,6 +50,12 @@ import { buildDonationReportCsv, downloadCsv } from "../utils/donationReport.js"
 import { formatDate, formatStatus, getInitials } from "../utils/formatters.js";
 
 const statusClass = (status = "") => `status-pill status-pill--${status}`;
+const downloadDonationReport = async (donations, filenamePrefix) => {
+  const collectionRequests = await reuseService.listCollectionRequests();
+  const report = buildDonationReportCsv(donations, collectionRequests);
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  downloadCsv(report, `${filenamePrefix}-${dateStamp}.csv`);
+};
 const donationStatuses = [
   "requested",
   "accepted",
@@ -474,6 +480,7 @@ function DonorDashboard({ user }) {
   const [ratingTarget, setRatingTarget] = useState(null);
   const [cancellationTarget, setCancellationTarget] = useState(null);
   const [cancellingRequestId, setCancellingRequestId] = useState("");
+  const [exportingHistory, setExportingHistory] = useState(false);
   const [donationSearch, setDonationSearch] = useState("");
   const [donationStatusFilter, setDonationStatusFilter] = useState("all");
 
@@ -535,6 +542,17 @@ function DonorDashboard({ user }) {
   }, [donationSearch, donationStatusFilter, donations]);
   const openComplaintForm = useCallback((donation) => setComplaintTarget(donation), []);
   const openRatingForm = useCallback((donation) => setRatingTarget(donation), []);
+  const exportDonationHistory = useCallback(async () => {
+    setExportingHistory(true);
+    try {
+      await downloadDonationReport(donations, "reuseconnect-my-donations");
+      toast.success(`Downloaded ${donations.length} donation${donations.length === 1 ? "" : "s"}.`);
+    } catch (requestError) {
+      toast.error(requestError.message || "Could not download your donation history.");
+    } finally {
+      setExportingHistory(false);
+    }
+  }, [donations]);
   const openCancellationConfirmation = useCallback((donation, request) => {
     setCancellationTarget({ donation, request });
   }, []);
@@ -640,7 +658,18 @@ function DonorDashboard({ user }) {
           <section className="panel donation-panel">
             <div className="panel-heading">
               <div><span className="eyebrow">Your activity</span><h2>Donation history</h2></div>
-              <span className="panel-heading__count">{visibleDonations.length} of {donations.length}</span>
+              <div className="donation-history-heading-actions">
+                <span className="panel-heading__count">{visibleDonations.length} of {donations.length}</span>
+                <button
+                  className="button button--small button--outline"
+                  type="button"
+                  onClick={exportDonationHistory}
+                  disabled={loading || exportingHistory || donations.length === 0}
+                  title="Download your complete donation history, regardless of current filters."
+                >
+                  <Download size={14} /> {exportingHistory ? "Preparing…" : "Export all CSV"}
+                </button>
+              </div>
             </div>
             <div className="donation-history-toolbar">
               <label className="donation-history-search">
@@ -1380,10 +1409,7 @@ function AdminDashboard({ user }) {
   const exportDonationReport = useCallback(async () => {
     setExportingReport(true);
     try {
-      const collectionRequests = await reuseService.listCollectionRequests();
-      const report = buildDonationReportCsv(donations, collectionRequests);
-      const dateStamp = new Date().toISOString().slice(0, 10);
-      downloadCsv(report, `reuseconnect-donations-${dateStamp}.csv`);
+      await downloadDonationReport(donations, "reuseconnect-donations");
       toast.success(`Exported ${donations.length} donation${donations.length === 1 ? "" : "s"}.`);
     } catch (requestError) {
       toast.error(requestError.message || "Could not export the donation report.");
