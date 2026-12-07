@@ -37,6 +37,7 @@ const collectionRequestSchema = new mongoose.Schema(
         "received",
         "completed",
         "cancelled",
+        "declined",
       ],
       required: true,
       default: "requested",
@@ -48,6 +49,7 @@ const collectionRequestSchema = new mongoose.Schema(
     receivedAt: Date,
     completedAt: Date,
     cancelledAt: Date,
+    declinedAt: Date,
   },
   { timestamps: true },
 );

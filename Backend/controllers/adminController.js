@@ -27,7 +27,7 @@ export const getDashboardSummary = async (_req, res) => {
     }),
     Donation.countDocuments({ status: "completed" }),
     Donation.aggregate([
-      { $match: { status: { $ne: "cancelled" } } },
+      { $match: { status: { $nin: ["cancelled", "declined"] } } },
       { $group: { _id: "$donor", donationCount: { $sum: 1 } } },
       {
         $group: {

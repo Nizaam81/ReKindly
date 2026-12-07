@@ -338,7 +338,11 @@ function DonationTimeline({ donation, request }) {
   }
 
   const isCancelled = request.status === "cancelled";
-  const progressStatus = isCancelled
+  const isDeclined = request.status === "declined";
+  const isTerminal = isCancelled || isDeclined;
+  const progressStatus = isDeclined
+    ? "requested"
+    : isCancelled
     ? request.scheduledDate
       ? "scheduled"
       : request.acceptedAt
@@ -350,18 +354,20 @@ function DonationTimeline({ donation, request }) {
 
   return (
     <div className="donation-row__tracking">
-      {isCancelled && (
-        <div className="donation-tracking__cancelled">
-          <strong>Collection cancelled</strong>
-          {request.cancelledAt && <span>{formatDate(request.cancelledAt)}</span>}
+      {isTerminal && (
+        <div className={`donation-tracking__cancelled${isDeclined ? " donation-tracking__declined" : ""}`}>
+          <strong>{isDeclined ? "Request declined" : "Collection cancelled"}</strong>
+          {(isDeclined ? request.declinedAt : request.cancelledAt) && (
+            <span>{formatDate(isDeclined ? request.declinedAt : request.cancelledAt)}</span>
+          )}
           {request.statusNote && <p>{request.statusNote}</p>}
         </div>
       )}
       <ol className="donation-timeline" aria-label="Collection progress">
         {donationStages.map((stage, index) => {
           const reached = index <= currentIndex;
-          const isCurrent = !isCancelled && index === currentIndex;
-          const isComplete = index < currentIndex || (isCancelled && reached) || request.status === "completed";
+          const isCurrent = !isTerminal && index === currentIndex;
+          const isComplete = index < currentIndex || (isTerminal && reached) || request.status === "completed";
           const stepDate = stage.status === "requested"
             ? request.createdAt || donation.createdAt
             : request[stage.dateField];
@@ -516,7 +522,7 @@ function DonorDashboard({ user }) {
     return donations.filter((donation) => {
       const matchesStatus = donationStatusFilter === "all" ||
         (donationStatusFilter === "active"
-          ? !["completed", "cancelled"].includes(donation.status)
+          ? !["completed", "cancelled", "declined"].includes(donation.status)
           : donation.status === donationStatusFilter);
       const searchableText = [
         donation.beneficiary?.name,
@@ -604,7 +610,9 @@ function DonorDashboard({ user }) {
       (total, donation) => total + (donation.items || []).reduce((sum, item) => sum + item.quantity, 0),
       0,
     );
-    const activeCount = donations.filter((donation) => !["completed", "cancelled"].includes(donation.status)).length;
+    const activeCount = donations.filter(
+      (donation) => !["completed", "cancelled", "declined"].includes(donation.status),
+    ).length;
     return { donationCount: donations.length, itemCount, activeCount };
   }, [donations]);
 
@@ -654,6 +662,7 @@ function DonorDashboard({ user }) {
                     <option key={status} value={status}>{formatStatus(status)}</option>
                   ))}
                   <option value="cancelled">Cancelled</option>
+                  <option value="declined">Declined</option>
                 </select>
               </label>
             </div>
@@ -918,6 +927,50 @@ function SchedulePickupForm({ request, isWorking, onSchedule }) {
   );
 }
 
+function DeclineRequestForm({ request, isWorking, onCancel, onDecline }) {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm();
+
+  return (
+    <Modal
+      title="Decline donation request"
+      description={`Tell ${request.donor?.fullName || "the donor"} why ${request.beneficiary?.name || "your organization"} cannot accept this request. This reason will be shared with the donor.`}
+      onClose={onCancel}
+    >
+      <form
+        className="stacked-form"
+        onSubmit={handleSubmit(({ statusNote }) => onDecline(request, statusNote.trim()))}
+        noValidate
+      >
+        <label className="form-field">
+          <span>Reason for declining</span>
+          <textarea
+            rows="4"
+            maxLength="1000"
+            {...register("statusNote", {
+              required: "Explain why you cannot accept this request.",
+              validate: (value) => Boolean(value.trim()) || "Enter a useful reason for the donor.",
+              maxLength: { value: 1000, message: "Keep the reason to 1000 characters." },
+            })}
+          />
+          <FieldError>{errors.statusNote?.message}</FieldError>
+        </label>
+        <div className="modal-actions">
+          <button className="button button--quiet" type="button" onClick={onCancel} disabled={isWorking || isSubmitting}>
+            Keep request
+          </button>
+          <button className="button button--primary" disabled={isWorking || isSubmitting}>
+            {isWorking || isSubmitting ? "Declining…" : "Decline request"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 function RecipientDashboard({ user }) {
   const [beneficiary, setBeneficiary] = useState(undefined);
   const [requests, setRequests] = useState([]);
@@ -926,6 +979,7 @@ function RecipientDashboard({ user }) {
   const [workingId, setWorkingId] = useState(null);
   const [error, setError] = useState("");
   const [complaintTarget, setComplaintTarget] = useState(null);
+  const [declineTarget, setDeclineTarget] = useState(null);
   const [editingBeneficiary, setEditingBeneficiary] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -970,6 +1024,39 @@ function RecipientDashboard({ user }) {
       await refreshData();
     } catch (requestError) {
       toast.error(requestError.message || "Could not update this collection.");
+    } finally {
+      setWorkingId(null);
+    }
+  };
+  const declineRequest = async (request, statusNote) => {
+    setWorkingId(request._id);
+    try {
+      const updatedRequest = await reuseService.updateCollectionStatus(request._id, {
+        status: "declined",
+        statusNote,
+      });
+      if (updatedRequest?.status !== "declined") {
+        throw new Error("The server did not confirm the request was declined.");
+      }
+      setRequests((current) =>
+        current.map((entry) =>
+          entry._id === updatedRequest._id
+            ? {
+                ...entry,
+                ...updatedRequest,
+                donation: entry.donation
+                  ? { ...entry.donation, status: "declined" }
+                  : entry.donation,
+                donor: entry.donor,
+                beneficiary: entry.beneficiary,
+              }
+            : entry,
+        ),
+      );
+      setDeclineTarget(null);
+      toast.success("Request declined. The donor has been notified.");
+    } catch (requestError) {
+      toast.error(requestError.message || "Could not decline this request.");
     } finally {
       setWorkingId(null);
     }
@@ -1044,13 +1131,25 @@ function RecipientDashboard({ user }) {
                           />
                         )}
                         {nextStatus && nextStatus !== "scheduled" && beneficiary.verificationStatus === "verified" && (
-                          <button
-                            className="button button--small button--outline"
-                            onClick={() => advanceRequest(request, nextStatus)}
-                            disabled={workingId === request._id}
-                          >
-                            {workingId === request._id ? "Updating…" : nextLabel} <ArrowRight size={15} />
-                          </button>
+                          <div className="request-card__actions">
+                            {request.status === "requested" && (
+                              <button
+                                className="button button--small button--quiet"
+                                type="button"
+                                onClick={() => setDeclineTarget(request)}
+                                disabled={workingId === request._id}
+                              >
+                                <XCircle size={14} /> Decline request
+                              </button>
+                            )}
+                            <button
+                              className="button button--small button--outline"
+                              onClick={() => advanceRequest(request, nextStatus)}
+                              disabled={workingId === request._id}
+                            >
+                              {workingId === request._id ? "Updating…" : nextLabel} <ArrowRight size={15} />
+                            </button>
+                          </div>
                         )}
                       </article>
                     );
@@ -1070,6 +1169,16 @@ function RecipientDashboard({ user }) {
             setComplaintTarget(null);
             refreshData();
           }}
+        />
+      )}
+      {declineTarget && (
+        <DeclineRequestForm
+          request={declineTarget}
+          isWorking={workingId === declineTarget._id}
+          onCancel={() => {
+            if (workingId !== declineTarget._id) setDeclineTarget(null);
+          }}
+          onDecline={declineRequest}
         />
       )}
       {editingBeneficiary && beneficiary && (

@@ -198,7 +198,7 @@ export const listCollectionRequests = async (req, res) => {
 };
 
 const allowedTransitions = {
-  requested: ["accepted", "cancelled"],
+  requested: ["accepted", "cancelled", "declined"],
   accepted: ["scheduled", "cancelled"],
   scheduled: ["collected", "cancelled"],
   collected: ["received"],
@@ -213,6 +213,7 @@ const statusTimestamps = {
   received: "receivedAt",
   completed: "completedAt",
   cancelled: "cancelledAt",
+  declined: "declinedAt",
 };
 
 export const updateCollectionStatus = async (req, res) => {
@@ -259,8 +260,9 @@ export const updateCollectionStatus = async (req, res) => {
   const previousTimestamp = timestampField
     ? collectionRequest[timestampField]
     : undefined;
+  const statusNote = req.body.statusNote?.trim();
   collectionRequest.status = status;
-  collectionRequest.statusNote = req.body.statusNote;
+  collectionRequest.statusNote = statusNote;
   if (status === "scheduled") {
     collectionRequest.scheduledDate = req.body.scheduledDate;
     if (req.body.timeSlot) {
@@ -272,10 +274,13 @@ export const updateCollectionStatus = async (req, res) => {
   }
 
   const statusLabel = status.replace(/_/g, " ");
+  const donorMessage = status === "declined"
+    ? `${beneficiary?.name || "Your community partner"} declined your donation request. Reason: ${statusNote}`.slice(0, 500)
+    : `Your doorstep collection with ${beneficiary?.name || "your community partner"} is now ${statusLabel}.`;
   const notificationDrafts = [
     {
       recipient: collectionRequest.donor,
-      message: `Your doorstep collection with ${beneficiary?.name || "your community partner"} is now ${statusLabel}.`,
+      message: donorMessage,
     },
     beneficiary && {
       recipient: beneficiary.user,

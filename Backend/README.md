@@ -61,7 +61,9 @@ server and returned without exposing implementation details.
 - `GET /api/v1/donations/collections` lists authorized collection requests;
   status transitions use `PATCH /api/v1/donations/collections/:id/status`.
   Donors may cancel a request before collection; recipients advance it through
-  acceptance, scheduling, collection, receipt, and completion.
+  acceptance, scheduling, collection, receipt, and completion. Verified
+  recipients may decline a new request with a reason, which is retained in
+  tracking and included in the donor notification.
 - Donors and registered recipients can submit donation-linked issue reports at
   `POST /api/v1/complaints` and view their latest 50 reports at
   `GET /api/v1/complaints`. Admins review the latest 100 at

@@ -46,6 +46,7 @@ const donationSchema = new mongoose.Schema(
         "received",
         "completed",
         "cancelled",
+        "declined",
       ],
       required: true,
       default: "requested",

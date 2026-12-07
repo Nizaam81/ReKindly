@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import Category from "../models/Category.js";
 import Complaint from "../models/Complaint.js";
+import CollectionRequest from "../models/CollectionRequest.js";
 import Donation from "../models/Donation.js";
 import Item from "../models/Item.js";
 import Notification from "../models/Notification.js";
@@ -71,6 +72,30 @@ test("donation reviews enforce whole-star ratings and bounded comments", async (
     assert.ok(error.errors["review.rating"]);
     return true;
   });
+});
+
+test("declined collection requests retain a decision reason and timestamp", async () => {
+  const donation = new Donation({
+    donor: "507f1f77bcf86cd799439012",
+    beneficiary: "507f1f77bcf86cd799439013",
+    location: "507f1f77bcf86cd799439014",
+    status: "declined",
+  });
+  await donation.validate();
+
+  const request = new CollectionRequest({
+    donation: "507f1f77bcf86cd799439011",
+    donor: "507f1f77bcf86cd799439012",
+    beneficiary: "507f1f77bcf86cd799439013",
+    preferredDate: new Date("2030-01-01"),
+    timeSlot: "morning",
+    status: "declined",
+    statusNote: "The items are not suitable for our current needs.",
+    declinedAt: new Date(),
+  });
+  await request.validate();
+  assert.equal(request.status, "declined");
+  assert.ok(request.declinedAt instanceof Date);
 });
 
 test("complaint model defaults to an open report and validates the reporter role", async () => {

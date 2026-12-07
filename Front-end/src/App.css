@@ -266,6 +266,7 @@
 .donation-row__tracking { grid-column: 1 / -1; margin-top: -1px; padding: 13px 0 16px; border-top: 1px solid #e8eeea; }
 .donation-tracking__unavailable { margin: 0; color: #788b8d; font-size: 10px; }
 .donation-tracking__cancelled { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 11px; color: #ad5d54; font-size: 10px; }
+.donation-tracking__declined { color: #ad5d54; }
 .donation-tracking__cancelled > span { color: #849395; font-size: 9px; }
 .donation-tracking__cancelled p { width: 100%; margin: 0; color: #788b8d; font-size: 10px; }
 .donation-timeline { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
@@ -282,7 +283,7 @@
 .status-pill--accepted, .status-pill--scheduled { color: #537984; background: #e8f1f2; }
 .status-pill--collected, .status-pill--received, .status-pill--completed, .status-pill--verified { color: #28796f; background: #e2f2ec; }
 .status-pill--resolved { color: #28796f; background: #e2f2ec; }
-.status-pill--cancelled, .status-pill--rejected, .status-pill--dismissed { color: #ad5d54; background: #f8e9e6; }
+.status-pill--cancelled, .status-pill--declined, .status-pill--rejected, .status-pill--dismissed { color: #ad5d54; background: #f8e9e6; }
 .empty-state { display: flex; min-height: 240px; flex-direction: column; align-items: center; justify-content: center; padding: 22px; text-align: center; }
 .empty-state__icon { display: grid; width: 43px; height: 43px; place-items: center; margin-bottom: 12px; border-radius: 14px; color: #2c7d72; background: #e4f2ee; }
 .empty-state h3 { margin: 0 0 6px; font-size: 13px; }
@@ -343,6 +344,7 @@
 .request-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 9px 0 0 45px; }
 .request-card__meta > span:not(.status-pill) { display: inline-flex; align-items: center; gap: 4px; color: #849395; font-size: 9px; }
 .request-card__report { margin: 8px 0 0 45px; font-size: 9px; }
+.request-card__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
 .request-schedule-form { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 7px; }
 .request-schedule-form input, .request-schedule-form select { min-height: 34px; padding: 6px 8px; border: 1px solid #dfe8e4; border-radius: 8px; color: #4c6467; background: #fff; font-size: 10px; }
 .request-schedule-form__date input { width: 135px; }
@@ -516,6 +518,7 @@
   .onboarding-panel { padding: 20px 16px; }
   .request-card { align-items: flex-start; flex-direction: column; }
   .request-card .button { align-self: flex-end; }
+  .request-card__actions { align-self: flex-end; }
   .verification-banner { align-items: flex-start; flex-wrap: wrap; }
   .verification-banner > div { min-width: calc(100% - 70px); }
 }

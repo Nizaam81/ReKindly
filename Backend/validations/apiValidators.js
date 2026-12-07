@@ -10,6 +10,7 @@ const statuses = [
   "received",
   "completed",
   "cancelled",
+  "declined",
 ];
 const complaintCategories = [
   "collection",
@@ -297,6 +298,14 @@ export const validateCollectionUpdate = (body) => {
   }
   if (body.statusNote !== undefined && typeof body.statusNote !== "string") {
     errors.push("Status note must be a string");
+  } else if (body.statusNote && body.statusNote.length > 1000) {
+    errors.push("Status note must be at most 1000 characters");
+  }
+  if (
+    body.status === "declined" &&
+    (typeof body.statusNote !== "string" || !body.statusNote.trim())
+  ) {
+    errors.push("A reason is required when declining a collection request");
   }
   return errors;
 };
