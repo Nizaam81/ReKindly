@@ -1,13 +1,25 @@
 import { createHash } from "node:crypto";
+import jwt from "jsonwebtoken";
 import AuthSession from "../models/AuthSession.js";
+import { verifyAccessToken } from "../utils/authTokens.js";
 import httpError from "../utils/httpError.js";
 
 export const requireAuth = async (req, res, next) => {
   const authorization = req.get("authorization") || "";
-  const match = authorization.match(/^Bearer ([a-f\d]{64})$/i);
+  const match = authorization.match(/^Bearer ([^\s]+)$/i);
 
   if (!match) {
     return next(httpError(401, "Authentication required"));
+  }
+
+  let claims;
+  try {
+    claims = verifyAccessToken(match[1]);
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) {
+      return next(httpError(401, "Session is invalid or expired"));
+    }
+    return next(error);
   }
 
   const tokenHash = createHash("sha256").update(match[1]).digest("hex");
@@ -16,7 +28,12 @@ export const requireAuth = async (req, res, next) => {
     expiresAt: { $gt: new Date() },
   }).populate("user");
 
-  if (!session || !session.user || !session.user.isActive) {
+  if (
+    !session ||
+    !session.user ||
+    !session.user.isActive ||
+    session.user.id !== claims.sub
+  ) {
     return next(httpError(401, "Session is invalid or expired"));
   }
 

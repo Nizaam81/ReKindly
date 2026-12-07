@@ -135,8 +135,11 @@ shown in donation tracking; this is not a WebSocket-based real-time feed.
 - MVC layout separates `config/`, `models/`, `controllers/`, `routes/`, and
   `middleware/`.
 - MongoDB connection configuration is in `Backend/config/`.
-- Passwords are stored as scrypt hashes. Sessions use random bearer tokens
-  stored server-side and expire after seven days.
+- Passwords are stored as scrypt hashes. Login and registration issue
+  seven-day HS256 JWTs; MongoDB stores their hashes in revocable sessions.
+  Requests load the current user and role from MongoDB rather than trusting a
+  role claim in the token. The frontend persists the bearer token in
+  `localStorage` and sends it in the `Authorization` header.
 - A success response has the form `{ "success": true, "data": ... }`.
   Errors use `{ "success": false, "message": "..." }`, with validation details
   where applicable.
@@ -162,7 +165,8 @@ See the [backend API notes](../Backend/README.md) for endpoint details and the
 
 1. Install dependencies in `Backend/` and `Front-end/`.
 2. Configure `Backend/.env` from `.env.example`, including
-   `MONGODB_CONNECTION_STRING`; configure `Front-end/.env` with
+   `MONGODB_CONNECTION_STRING` and a unique `JWT_SECRET` of at least 32 random
+   bytes; configure `Front-end/.env` with
    `VITE_API_BASE_URL` if the API is not at its default local address.
 3. Start the backend with `npm start` in `Backend/`; start the frontend with
    `npm run dev` in `Front-end/`.
@@ -175,8 +179,9 @@ See the [backend API notes](../Backend/README.md) for endpoint details and the
 
 - [ ] Provision production MongoDB with a least-privilege application user,
   backups, and a tested restore procedure.
-- [ ] Set production `MONGODB_CONNECTION_STRING`, `PORT`, and the frontend
-  build-time `VITE_API_BASE_URL`; keep secrets out of source control.
+- [ ] Set production `MONGODB_CONNECTION_STRING`, `JWT_SECRET`, `PORT`, and
+  the frontend build-time `VITE_API_BASE_URL`; keep secrets out of source
+  control.
 - [ ] Restrict backend CORS to the deployed frontend origin. The current local
   Express setup uses permissive CORS and should not be exposed unchanged.
 - [ ] Serve the frontend over HTTPS and deploy the API behind HTTPS.

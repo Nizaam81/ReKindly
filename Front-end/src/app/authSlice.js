@@ -1,7 +1,7 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import * as authService from "../services/authService.js";
 
-const storage = typeof window === "undefined" ? null : window.sessionStorage;
+const storage = typeof window === "undefined" ? null : window.localStorage;
 
 export const loginUser = createAsyncThunk(
   "auth/login",

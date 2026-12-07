@@ -10,6 +10,7 @@ const AuthPage = lazy(() => import("../pages/AuthPage.jsx"));
 const DashboardPage = lazy(() => import("../pages/DashboardPage.jsx"));
 const PartnerDirectoryPage = lazy(() => import("../pages/PartnerDirectoryPage.jsx"));
 const NotFoundPage = lazy(() => import("../pages/NotFoundPage.jsx"));
+const dashboardRoles = ["donor", "recipient", "admin"];
 
 export default function AppRouter() {
   const dispatch = useDispatch();
@@ -27,7 +28,7 @@ export default function AppRouter() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/partners" element={<PartnerDirectoryPage />} />
         <Route path="/auth" element={<AuthPage />} />
-        <Route element={<ProtectedRoute />}>
+        <Route element={<ProtectedRoute allowedRoles={dashboardRoles} />}>
           <Route path="/dashboard" element={<DashboardPage />} />
         </Route>
         <Route path="/not-found" element={<NotFoundPage />} />

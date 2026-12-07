@@ -15,7 +15,7 @@ export const apiRequest = async (path, options = {}) => {
   const token =
     typeof window === "undefined"
       ? null
-      : window.sessionStorage.getItem("reuseconnect_token");
+      : window.localStorage.getItem("reuseconnect_token");
   const headers = new Headers(options.headers || {});
   headers.set("Accept", "application/json");
   if (options.body !== undefined) {

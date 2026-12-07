@@ -1,6 +1,7 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import AuthSession from "../models/AuthSession.js";
 import User from "../models/User.js";
+import { createAccessToken } from "../utils/authTokens.js";
 import { hashPassword, verifyPassword } from "../utils/passwords.js";
 import httpError from "../utils/httpError.js";
 
@@ -15,17 +16,18 @@ const publicUser = (user) => ({
 });
 
 const createSession = async (user) => {
-  const token = randomBytes(32).toString("hex");
+  const sessionId = randomUUID();
   const expiresAt = new Date(Date.now() + sessionLifetimeMs);
+  const token = createAccessToken(user.id, sessionId);
   const tokenHash = createHash("sha256").update(token).digest("hex");
 
-  const session = await AuthSession.create({
+  await AuthSession.create({
     user: user._id,
     tokenHash,
     expiresAt,
   });
 
-  return { token, expiresAt, session };
+  return { token, expiresAt };
 };
 
 export const register = async (req, res) => {

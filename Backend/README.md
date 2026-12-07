@@ -6,8 +6,11 @@ architecture, KPI definitions, and the production checklist.
 ## Run locally
 
 Install dependencies with `npm install`, configure `MONGODB_CONNECTION_STRING`
-in `Backend/.env`, then run `npm start` from this directory. The API listens on
-port `5000` by default; set `PORT` to override it.
+and a unique `JWT_SECRET` of at least 32 random bytes in `Backend/.env`, then
+run `npm start` from this directory. Generate a secret with
+`node -e "console.log(require('node:crypto').randomBytes(64).toString('hex'))"`
+and keep it out of source control. The API listens on port `5000` by default;
+set `PORT` to override it.
 
 The server connects to MongoDB before accepting requests and exits with a
 startup error if the connection cannot be established.
@@ -92,6 +95,8 @@ collection, and average satisfaction from completed-donation reviews with the
 number of rating responses.
 
 Registration creates donor or recipient accounts only. Passwords are stored as
-scrypt hashes; bearer tokens are random, database-backed sessions with a
-seven-day expiry. The admin role can only be provisioned by the seed script or
-an authorized database operation.
+scrypt hashes. Login and registration return seven-day HS256 JWTs; their hashes
+are stored in MongoDB sessions so logout revokes them, and each request loads
+the current active user and role from MongoDB. Role checks remain enforced by
+backend middleware. The admin role can only be provisioned by the seed script
+or an authorized database operation.
