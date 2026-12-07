@@ -20,6 +20,21 @@ export const reviewBeneficiary = async (id, details) => {
   return response.data.beneficiary;
 };
 
+export const listNotifications = async () => {
+  const response = await apiRequest("/notifications");
+  return response.data;
+};
+
+export const markNotificationRead = async (id) => {
+  const response = await patchJson(`/notifications/${id}/read`, {});
+  return response.data.notification;
+};
+
+export const markAllNotificationsRead = async () => {
+  const response = await patchJson("/notifications/read-all", {});
+  return response.data.modifiedCount;
+};
+
 export const getMyBeneficiary = async () => {
   const response = await apiRequest("/beneficiaries/me");
   return response.data.beneficiary;

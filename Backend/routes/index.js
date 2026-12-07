@@ -4,6 +4,7 @@ import adminRoutes from "./adminRoutes.js";
 import beneficiaryRoutes from "./beneficiaryRoutes.js";
 import donationRoutes from "./donationRoutes.js";
 import locationRoutes from "./locationRoutes.js";
+import notificationRoutes from "./notificationRoutes.js";
 
 const router = Router();
 
@@ -16,5 +17,6 @@ router.use("/api/v1/admin", adminRoutes);
 router.use("/api/v1/beneficiaries", beneficiaryRoutes);
 router.use("/api/v1/locations", locationRoutes);
 router.use("/api/v1/donations", donationRoutes);
+router.use("/api/v1/notifications", notificationRoutes);
 
 export default router;

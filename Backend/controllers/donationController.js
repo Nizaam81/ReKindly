@@ -4,6 +4,10 @@ import Donation from "../models/Donation.js";
 import Item from "../models/Item.js";
 import Location from "../models/Location.js";
 import httpError from "../utils/httpError.js";
+import {
+  createNotificationBatch,
+  deleteNotificationBatch,
+} from "../utils/notificationEvents.js";
 
 const populatedDonation = (query) =>
   query
@@ -50,6 +54,7 @@ export const createDonation = async (req, res) => {
     status: "requested",
   });
 
+  let notificationEventId;
   try {
     const items = await Item.insertMany(
       req.body.items.map((item) => ({ ...item, donation: donation._id })),
@@ -65,11 +70,22 @@ export const createDonation = async (req, res) => {
       timeSlot: req.body.timeSlot,
       status: "requested",
     });
+    notificationEventId = await createNotificationBatch([
+      {
+        recipient: beneficiary.user,
+        type: "donation_request",
+        title: "New donation request",
+        message: `${req.user.fullName} requested a doorstep donation for ${beneficiary.name}. Review the collection details in your dashboard.`,
+        resourceType: "donation",
+        resourceId: donation._id,
+      },
+    ]);
   } catch (error) {
     const cleanupResults = await Promise.allSettled([
       CollectionRequest.deleteOne({ donation: donation._id }),
       Item.deleteMany({ donation: donation._id }),
       Donation.deleteOne({ _id: donation._id }),
+      deleteNotificationBatch(notificationEventId),
     ]);
     const cleanupErrors = cleanupResults
       .filter((result) => result.status === "rejected")
@@ -177,6 +193,8 @@ export const updateCollectionStatus = async (req, res) => {
     throw httpError(400, "This collection status transition is not allowed");
   }
 
+  const beneficiary = await Beneficiary.findById(collectionRequest.beneficiary)
+    .select("name user");
   const previousStatus = collectionRequest.status;
   const previousDate = collectionRequest.scheduledDate;
   const previousTimeSlot = collectionRequest.timeSlot;
@@ -196,9 +214,35 @@ export const updateCollectionStatus = async (req, res) => {
   if (timestampField) {
     collectionRequest[timestampField] = new Date();
   }
-  await collectionRequest.save();
 
+  const statusLabel = status.replace(/_/g, " ");
+  const notificationDrafts = [
+    {
+      recipient: collectionRequest.donor,
+      message: `Your doorstep collection with ${beneficiary?.name || "your community partner"} is now ${statusLabel}.`,
+    },
+    beneficiary && {
+      recipient: beneficiary.user,
+      message: `A donor's collection request for ${beneficiary.name} is now ${statusLabel}.`,
+    },
+  ]
+    .filter(
+      (notification) =>
+        notification &&
+        notification.recipient.toString() !== req.user._id.toString(),
+    )
+    .map(({ recipient, message }) => ({
+      recipient,
+      type: "collection_update",
+      title: "Donation collection update",
+      message,
+      resourceType: "donation",
+      resourceId: collectionRequest.donation,
+    }));
+
+  let notificationEventId;
   try {
+    await collectionRequest.save();
     const result = await Donation.updateOne(
       { _id: collectionRequest.donation },
       { $set: { status } },
@@ -206,6 +250,7 @@ export const updateCollectionStatus = async (req, res) => {
     if (result.matchedCount !== 1) {
       throw httpError(500, "The donation linked to this collection request is missing");
     }
+    notificationEventId = await createNotificationBatch(notificationDrafts);
   } catch (error) {
     collectionRequest.status = previousStatus;
     collectionRequest.scheduledDate = previousDate;
@@ -214,11 +259,20 @@ export const updateCollectionStatus = async (req, res) => {
     if (timestampField) {
       collectionRequest[timestampField] = previousTimestamp;
     }
-    try {
-      await collectionRequest.save();
-    } catch (rollbackError) {
+    const rollbackResults = await Promise.allSettled([
+      collectionRequest.save(),
+      Donation.updateOne(
+        { _id: collectionRequest.donation },
+        { $set: { status: previousStatus } },
+      ),
+      deleteNotificationBatch(notificationEventId),
+    ]);
+    const rollbackErrors = rollbackResults
+      .filter((result) => result.status === "rejected")
+      .map((result) => result.reason);
+    if (rollbackErrors.length > 0) {
       throw new AggregateError(
-        [error, rollbackError],
+        [error, ...rollbackErrors],
         "Collection status update failed and could not be rolled back",
       );
     }

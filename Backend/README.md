@@ -43,6 +43,13 @@ server and returned without exposing implementation details.
   donation history at `GET /api/v1/donations`
 - `GET /api/v1/donations/collections` lists authorized collection requests;
   status transitions use `PATCH /api/v1/donations/collections/:id/status`
+- `GET /api/v1/notifications` lists the latest 50 notifications and unread
+  count; use `PATCH /api/v1/notifications/:id/read` or
+  `PATCH /api/v1/notifications/read-all` to update read state
+
+In-app notifications are created for new donation requests, collection status
+changes, partner applications, and verification decisions. Notifications are
+scoped to the signed-in user and retained as individual records.
 
 The admin dashboard reports registered donors and partners, donation and
 collection totals, repeat-donor rate, and average time from request creation to

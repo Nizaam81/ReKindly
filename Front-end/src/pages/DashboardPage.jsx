@@ -22,6 +22,7 @@ import {
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import Brand from "../components/Brand.jsx";
+import NotificationCenter from "../components/NotificationCenter.jsx";
 import PageLoader from "../components/PageLoader.jsx";
 import { signOut } from "../app/authSlice.js";
 import * as reuseService from "../services/reuseService.js";
@@ -76,10 +77,13 @@ function DashboardShell({ user, children }) {
       <div className="dashboard-main">
         <header className="dashboard-topbar">
           <Brand />
-          <div className="dashboard-topbar__user">
-            <div className="user-avatar">{getInitials(user.fullName)}</div>
-            <span>{user.fullName}</span>
-            <button className="icon-button" aria-label="Sign out" onClick={handleSignOut}><LogOut size={17} /></button>
+          <div className="dashboard-topbar__actions">
+            <NotificationCenter />
+            <div className="dashboard-topbar__user">
+              <div className="user-avatar">{getInitials(user.fullName)}</div>
+              <span>{user.fullName}</span>
+              <button className="icon-button" aria-label="Sign out" onClick={handleSignOut}><LogOut size={17} /></button>
+            </div>
           </div>
         </header>
         {children}
@@ -675,6 +679,9 @@ function AdminDashboard({ user }) {
     try {
       const details = status === "rejected" ? { status, note } : { status };
       const reviewedBeneficiary = await reuseService.reviewBeneficiary(beneficiary._id, details);
+      if (!reviewedBeneficiary?._id) {
+        throw new Error("The server returned an invalid partner review response.");
+      }
       setBeneficiaries((current) =>
         current.map((entry) => entry._id === reviewedBeneficiary._id ? reviewedBeneficiary : entry),
       );

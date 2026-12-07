@@ -56,7 +56,13 @@ test("validates account input and protects authenticated endpoints", async () =>
     message: "Authentication required",
   });
 
-  for (const path of ["/api/v1/admin/dashboard", "/api/v1/admin/beneficiaries"]) {
+  for (const path of [
+    "/api/v1/admin/dashboard",
+    "/api/v1/admin/beneficiaries",
+    "/api/v1/notifications",
+    "/api/v1/notifications/read-all",
+    "/api/v1/notifications/507f1f77bcf86cd799439011/read",
+  ]) {
     const adminRoute = await fetch(`${baseUrl}${path}`);
     assert.equal(adminRoute.status, 401);
     assert.deepEqual(await adminRoute.json(), {

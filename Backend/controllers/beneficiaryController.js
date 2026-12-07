@@ -1,5 +1,7 @@
 import Beneficiary from "../models/Beneficiary.js";
+import User from "../models/User.js";
 import httpError from "../utils/httpError.js";
+import { createNotificationBatch } from "../utils/notificationEvents.js";
 
 export const onboardBeneficiary = async (req, res) => {
   const existing = await Beneficiary.exists({ user: req.user._id });
@@ -7,11 +9,36 @@ export const onboardBeneficiary = async (req, res) => {
     throw httpError(409, "A beneficiary profile already exists for this account");
   }
 
+  const admins = await User.find({ role: "admin", isActive: true }).select("_id");
   const beneficiary = await Beneficiary.create({
     ...req.body,
     user: req.user._id,
     verificationStatus: "pending",
   });
+
+  try {
+    await createNotificationBatch(
+      admins.map((admin) => ({
+        recipient: admin._id,
+        type: "partner_application",
+        title: "New partner application",
+        message: `${beneficiary.name} submitted a ${beneficiary.type} profile for verification.`,
+        resourceType: "beneficiary",
+        resourceId: beneficiary._id,
+      })),
+    );
+  } catch (error) {
+    try {
+      await Beneficiary.deleteOne({ _id: beneficiary._id });
+    } catch (cleanupError) {
+      throw new AggregateError(
+        [error, cleanupError],
+        "Partner onboarding failed and the new profile could not be removed",
+      );
+    }
+    throw error;
+  }
+
   res.status(201).json({ success: true, data: { beneficiary } });
 };
 
@@ -43,16 +70,46 @@ export const reviewBeneficiary = async (req, res) => {
     throw httpError(400, "Verification note must be a string");
   }
 
-  const beneficiary = await Beneficiary.findByIdAndUpdate(
-    req.params.id,
-    {
-      verificationStatus: status,
-      verificationNote: note,
-    },
-    { returnDocument: "after", runValidators: true },
-  );
+  const beneficiary = await Beneficiary.findById(req.params.id);
   if (!beneficiary) {
     throw httpError(404, "Beneficiary profile not found");
+  }
+
+  const previousStatus = beneficiary.verificationStatus;
+  const previousNote = beneficiary.verificationNote;
+  beneficiary.verificationStatus = status;
+  beneficiary.verificationNote = note;
+  await beneficiary.save();
+
+  const rejectionMessage = note
+    ? `Your partner application was not approved: ${note.slice(0, 440)}`
+    : "Your partner application was not approved. Please update your profile and contact support for guidance.";
+  try {
+    await createNotificationBatch([
+      {
+        recipient: beneficiary.user,
+        type: "verification_update",
+        title: status === "verified" ? "Partner profile verified" : "Partner profile needs updates",
+        message:
+          status === "verified"
+            ? "Your profile is verified and can now receive donation requests."
+            : rejectionMessage,
+        resourceType: "beneficiary",
+        resourceId: beneficiary._id,
+      },
+    ]);
+  } catch (error) {
+    beneficiary.verificationStatus = previousStatus;
+    beneficiary.verificationNote = previousNote;
+    try {
+      await beneficiary.save();
+    } catch (rollbackError) {
+      throw new AggregateError(
+        [error, rollbackError],
+        "Partner review failed and could not be rolled back",
+      );
+    }
+    throw error;
   }
 
   res.json({ success: true, data: { beneficiary } });
