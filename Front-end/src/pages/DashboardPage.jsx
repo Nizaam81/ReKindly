@@ -10,6 +10,7 @@ import {
   ChevronUp,
   Circle,
   Clock3,
+  Download,
   Flag,
   Home,
   LogOut,
@@ -41,6 +42,7 @@ import ProfileForm from "../components/ProfileForm.jsx";
 import { signOut } from "../app/authSlice.js";
 import * as reuseService from "../services/reuseService.js";
 import { donationRules } from "../validations/authRules.js";
+import { buildDonationReportCsv, downloadCsv } from "../utils/donationReport.js";
 import { formatDate, formatStatus, getInitials } from "../utils/formatters.js";
 
 const statusClass = (status = "") => `status-pill status-pill--${status}`;
@@ -946,6 +948,7 @@ function AdminDashboard({ user }) {
   const [error, setError] = useState("");
   const [workingId, setWorkingId] = useState("");
   const [reviewTarget, setReviewTarget] = useState(null);
+  const [exportingReport, setExportingReport] = useState(false);
   const {
     register,
     handleSubmit,
@@ -1043,6 +1046,20 @@ function AdminDashboard({ user }) {
       await applyReview(reviewTarget, "rejected", note.trim());
     }
   };
+  const exportDonationReport = useCallback(async () => {
+    setExportingReport(true);
+    try {
+      const collectionRequests = await reuseService.listCollectionRequests();
+      const report = buildDonationReportCsv(donations, collectionRequests);
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      downloadCsv(report, `reuseconnect-donations-${dateStamp}.csv`);
+      toast.success(`Exported ${donations.length} donation${donations.length === 1 ? "" : "s"}.`);
+    } catch (requestError) {
+      toast.error(requestError.message || "Could not export the donation report.");
+    } finally {
+      setExportingReport(false);
+    }
+  }, [donations]);
 
   return (
     <DashboardShell user={user}>
@@ -1139,7 +1156,16 @@ function AdminDashboard({ user }) {
               <section className="panel admin-section">
                 <div className="panel-heading">
                   <div><span className="eyebrow">Latest activity</span><h2>Recent donations</h2></div>
-                  <span className="panel-heading__count">{summary.collectedDonationCount} collected</span>
+                  <div className="admin-donations__toolbar">
+                    <span className="panel-heading__count">{summary.collectedDonationCount} collected</span>
+                    <button
+                      className="button button--small button--outline"
+                      onClick={exportDonationReport}
+                      disabled={loading || exportingReport || donations.length === 0}
+                    >
+                      <Download size={15} /> {exportingReport ? "Preparing…" : "Export report"}
+                    </button>
+                  </div>
                 </div>
                 {donations.length === 0 ? (
                   <div className="empty-state">
