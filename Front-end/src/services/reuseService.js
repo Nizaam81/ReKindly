@@ -5,6 +5,11 @@ export const listBeneficiaries = async () => {
   return response.data.beneficiaries;
 };
 
+export const listCategories = async () => {
+  const response = await apiRequest("/categories");
+  return response.data.categories;
+};
+
 export const getAdminDashboard = async () => {
   const response = await apiRequest("/admin/dashboard");
   return response.data.summary;
@@ -13,6 +18,21 @@ export const getAdminDashboard = async () => {
 export const listAdminBeneficiaries = async () => {
   const response = await apiRequest("/admin/beneficiaries");
   return response.data.beneficiaries;
+};
+
+export const listAdminCategories = async () => {
+  const response = await apiRequest("/admin/categories");
+  return response.data.categories;
+};
+
+export const createCategory = async (details) => {
+  const response = await postJson("/admin/categories", details);
+  return response.data.category;
+};
+
+export const updateCategory = async (id, details) => {
+  const response = await patchJson(`/admin/categories/${id}`, details);
+  return response.data.category;
 };
 
 export const reviewBeneficiary = async (id, details) => {

@@ -59,6 +59,7 @@ test("validates account input and protects authenticated endpoints", async () =>
   for (const path of [
     "/api/v1/admin/dashboard",
     "/api/v1/admin/beneficiaries",
+    "/api/v1/admin/categories",
     "/api/v1/notifications",
     "/api/v1/notifications/read-all",
     "/api/v1/notifications/507f1f77bcf86cd799439011/read",

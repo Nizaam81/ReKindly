@@ -1,6 +1,6 @@
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const objectIdPattern = /^[a-f\d]{24}$/i;
-const categories = ["clothes", "household"];
+const categorySlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const conditions = ["new", "gently_used", "good", "fair"];
 const timeSlots = ["morning", "afternoon", "evening"];
 const statuses = [
@@ -111,8 +111,12 @@ export const validateDonation = (body) => {
   } else {
     const itemTypes = new Set();
     body.items.forEach((item, index) => {
-      if (!item || !categories.includes(item.category)) {
-        errors.push(`Item ${index + 1} must have category clothes or household`);
+      if (
+        !item ||
+        !isString(item.category) ||
+        !categorySlugPattern.test(item.category)
+      ) {
+        errors.push(`Item ${index + 1} must have a valid category key`);
       }
       if (!isString(item && item.itemType)) {
         errors.push(`Item ${index + 1} must have an itemType`);
@@ -136,6 +140,74 @@ export const validateDonation = (body) => {
   }
   if (body.notes !== undefined && typeof body.notes !== "string") {
     errors.push("Notes must be a string");
+  }
+  return errors;
+};
+
+const validateCategoryItemTypes = (itemTypes, errors) => {
+  if (
+    !Array.isArray(itemTypes) ||
+    itemTypes.length === 0 ||
+    itemTypes.length > 50
+  ) {
+    errors.push("Between 1 and 50 item types are required");
+    return;
+  }
+
+  const normalizedTypes = new Set();
+  itemTypes.forEach((itemType, index) => {
+    if (!isString(itemType) || itemType.length > 100) {
+      errors.push(`Item type ${index + 1} must be a non-empty string up to 100 characters`);
+      return;
+    }
+    const normalized = itemType.trim().toLowerCase();
+    if (normalizedTypes.has(normalized)) {
+      errors.push("Item types must be unique");
+    }
+    normalizedTypes.add(normalized);
+  });
+};
+
+export const validateCategory = (body) => {
+  const errors = [];
+  addStringError(errors, body, "name", "Category name");
+  if (body.name && body.name.length > 100) {
+    errors.push("Category name must be at most 100 characters");
+  }
+  if (typeof body.slug !== "string" || !categorySlugPattern.test(body.slug)) {
+    errors.push("Category key must use lowercase letters, numbers, and hyphens");
+  }
+  validateCategoryItemTypes(body.itemTypes, errors);
+  if (body.isActive !== undefined && typeof body.isActive !== "boolean") {
+    errors.push("isActive must be a boolean");
+  }
+  return errors;
+};
+
+export const validateCategoryUpdate = (body) => {
+  const errors = [];
+  const editableFields = ["name", "itemTypes", "isActive"];
+  const suppliedFields = Object.keys(body);
+
+  if (suppliedFields.length === 0) {
+    errors.push("At least one category field is required");
+  }
+  for (const field of suppliedFields) {
+    if (!editableFields.includes(field)) {
+      errors.push(`${field} cannot be updated`);
+    }
+  }
+  if (body.name !== undefined) {
+    addStringError(errors, body, "name", "Category name");
+    if (body.name.length > 100) {
+      errors.push("Category name must be at most 100 characters");
+    }
+  }
+  if (body.itemTypes !== undefined) {
+    validateCategoryItemTypes(body.itemTypes, errors);
+  }
+  if (body.isActive !== undefined && typeof body.isActive !== "boolean") {
+    errors.push("isActive must be a boolean");
   }
   return errors;
 };

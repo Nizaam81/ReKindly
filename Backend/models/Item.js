@@ -9,8 +9,10 @@ const itemSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      enum: ["clothes", "household"],
       required: true,
+      trim: true,
+      lowercase: true,
+      maxlength: 80,
     },
     itemType: { type: String, required: true, trim: true, maxlength: 100 },
     quantity: { type: Number, required: true, min: 1, max: 10000 },

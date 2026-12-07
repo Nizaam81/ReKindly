@@ -38,6 +38,11 @@ server and returned without exposing implementation details.
 - Admins verify profiles with `PATCH /api/v1/beneficiaries/:id/verification`
 - Admin-only workspace data is available at `GET /api/v1/admin/dashboard` and
   `GET /api/v1/admin/beneficiaries`
+- Active donation categories and item types are listed at
+  `GET /api/v1/categories`; admins manage them at `/api/v1/admin/categories`
+  with `GET`, `POST`, and `PATCH /:id`. Categories are deactivated rather than
+  deleted so past donation records remain intact. Run `npm run seed` to add the
+  initial Clothing and Household categories without overwriting later edits.
 - Authenticated users manage pickup locations at `/api/v1/locations`
 - Donors create donations at `POST /api/v1/donations`; users view authorized
   donation history at `GET /api/v1/donations`

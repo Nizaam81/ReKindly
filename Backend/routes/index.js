@@ -2,6 +2,7 @@ import { Router } from "express";
 import authRoutes from "./authRoutes.js";
 import adminRoutes from "./adminRoutes.js";
 import beneficiaryRoutes from "./beneficiaryRoutes.js";
+import categoryRoutes from "./categoryRoutes.js";
 import donationRoutes from "./donationRoutes.js";
 import locationRoutes from "./locationRoutes.js";
 import notificationRoutes from "./notificationRoutes.js";
@@ -15,6 +16,7 @@ router.get("/", (req, res) => {
 router.use("/api/v1/auth", authRoutes);
 router.use("/api/v1/admin", adminRoutes);
 router.use("/api/v1/beneficiaries", beneficiaryRoutes);
+router.use("/api/v1/categories", categoryRoutes);
 router.use("/api/v1/locations", locationRoutes);
 router.use("/api/v1/donations", donationRoutes);
 router.use("/api/v1/notifications", notificationRoutes);

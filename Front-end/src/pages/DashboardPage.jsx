@@ -19,9 +19,11 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
 import Brand from "../components/Brand.jsx";
+import CategoryManager from "../components/CategoryManager.jsx";
+import Modal from "../components/Modal.jsx";
 import NotificationCenter from "../components/NotificationCenter.jsx";
 import PageLoader from "../components/PageLoader.jsx";
 import { signOut } from "../app/authSlice.js";
@@ -92,22 +94,6 @@ function DashboardShell({ user, children }) {
   );
 }
 
-function Modal({ title, description, onClose, children }) {
-  return (
-    <div className="modal-backdrop" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) onClose();
-    }}>
-      <section className="modal-card" role="dialog" aria-modal="true" aria-label={title}>
-        <button className="modal-close icon-button" onClick={onClose} aria-label="Close dialog">×</button>
-        <span className="eyebrow">ReuseConnect</span>
-        <h2>{title}</h2>
-        <p className="modal-card__description">{description}</p>
-        {children}
-      </section>
-    </div>
-  );
-}
-
 function AddressForm({ onSaved, onCancel }) {
   const {
     register,
@@ -151,12 +137,33 @@ function FieldError({ children }) {
   return children ? <span className="field-error">{children}</span> : null;
 }
 
-function DonationForm({ beneficiaries, locations, onCreated, onCancel }) {
+function DonationForm({ beneficiaries, locations, categories, categoriesLoading, onCreated, onCancel }) {
   const {
+    control,
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
-  } = useForm({ defaultValues: { category: "clothes", condition: "good", quantity: 1, timeSlot: "morning" } });
+  } = useForm({
+    defaultValues: {
+      category: categories[0]?.slug || "",
+      condition: "good",
+      quantity: 1,
+      timeSlot: "morning",
+    },
+  });
+  const selectedCategorySlug = useWatch({ control, name: "category" });
+  const selectedCategory = categories.find((category) => category.slug === selectedCategorySlug);
+
+  useEffect(() => {
+    if (categories.length > 0 && !categories.some((category) => category.slug === selectedCategorySlug)) {
+      setValue("category", categories[0].slug);
+    }
+  }, [categories, selectedCategorySlug, setValue]);
+
+  useEffect(() => {
+    setValue("itemType", "");
+  }, [selectedCategorySlug, setValue]);
 
   const onSubmit = async (values) => {
     const { category, itemType, quantity, condition, itemDescription, ...donation } = values;
@@ -184,13 +191,19 @@ function DonationForm({ beneficiaries, locations, onCreated, onCancel }) {
       description="Tell your chosen partner what you have and when pickup works for you."
       onClose={onCancel}
     >
-      {beneficiaries.length === 0 || locations.length === 0 ? (
+      {categoriesLoading ? (
+        <div className="form-prerequisite"><ShieldCheck size={20} /><p>Loading donation options…</p></div>
+      ) : categories.length === 0 || beneficiaries.length === 0 || locations.length === 0 ? (
         <div className="form-prerequisite">
           <ShieldCheck size={20} />
           <p>
-            {beneficiaries.length === 0
-              ? "There are no verified community partners to select yet."
-              : "Add a pickup address before scheduling a donation."}
+            {categories.length === 0
+              ? "There are no active donation categories yet. Please check back soon."
+              : beneficiaries.length === 0
+                ? "There are no verified community partners to select yet."
+                : locations.length === 0
+                  ? "Add a pickup address before scheduling a donation."
+                  : "Donation options are unavailable right now."}
           </p>
         </div>
       ) : (
@@ -216,8 +229,22 @@ function DonationForm({ beneficiaries, locations, onCreated, onCancel }) {
             <FieldError>{errors.locationId?.message}</FieldError>
           </label>
           <div className="form-grid">
-            <label className="form-field"><span>Category</span><select {...register("category", { required: true })}><option value="clothes">Clothing</option><option value="household">Household</option></select></label>
-            <label className="form-field"><span>Item type</span><input placeholder="e.g. Winter coats" {...register("itemType", { required: "Describe the item type" })} /><FieldError>{errors.itemType?.message}</FieldError></label>
+            <label className="form-field">
+              <span>Category</span>
+              <select {...register("category", { required: "Choose a category" })}>
+                <option value="">Choose a category</option>
+                {categories.map((category) => <option key={category._id} value={category.slug}>{category.name}</option>)}
+              </select>
+              <FieldError>{errors.category?.message}</FieldError>
+            </label>
+            <label className="form-field">
+              <span>Item type</span>
+              <select {...register("itemType", { required: "Choose an item type" })} disabled={!selectedCategory}>
+                <option value="">Choose an item type</option>
+                {selectedCategory?.itemTypes.map((itemType) => <option key={itemType} value={itemType}>{itemType}</option>)}
+              </select>
+              <FieldError>{errors.itemType?.message}</FieldError>
+            </label>
           </div>
           <div className="form-grid">
             <label className="form-field"><span>Quantity</span><input type="number" min="1" max="10000" {...register("quantity", { required: "Add a quantity", min: { value: 1, message: "Quantity must be at least one" }, valueAsNumber: true })} /><FieldError>{errors.quantity?.message}</FieldError></label>
@@ -259,6 +286,7 @@ function DonorDashboard({ user }) {
   const [requests, setRequests] = useState([]);
   const [beneficiaries, setBeneficiaries] = useState([]);
   const [locations, setLocations] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showDonationForm, setShowDonationForm] = useState(false);
@@ -266,16 +294,18 @@ function DonorDashboard({ user }) {
 
   const loadData = useCallback(async () => {
     try {
-      const [nextDonations, nextRequests, nextBeneficiaries, nextLocations] = await Promise.all([
+      const [nextDonations, nextRequests, nextBeneficiaries, nextLocations, nextCategories] = await Promise.all([
         reuseService.listDonations(),
         reuseService.listCollectionRequests(),
         reuseService.listBeneficiaries(),
         reuseService.listLocations(),
+        reuseService.listCategories(),
       ]);
       setDonations(nextDonations);
       setRequests(nextRequests);
       setBeneficiaries(nextBeneficiaries);
       setLocations(nextLocations);
+      setCategories(nextCategories);
       setError("");
     } catch (requestError) {
       setError(requestError.message || "We couldn’t load your dashboard.");
@@ -390,10 +420,12 @@ function DonorDashboard({ user }) {
         <DonationForm
           beneficiaries={beneficiaries}
           locations={locations}
+          categories={categories}
+          categoriesLoading={loading}
           onCancel={() => setShowDonationForm(false)}
           onCreated={() => {
             setShowDonationForm(false);
-          refreshData();
+            refreshData();
           }}
         />
       )}
@@ -627,6 +659,7 @@ function AdminDashboard({ user }) {
   const [summary, setSummary] = useState(null);
   const [beneficiaries, setBeneficiaries] = useState([]);
   const [donations, setDonations] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [workingId, setWorkingId] = useState("");
@@ -640,14 +673,16 @@ function AdminDashboard({ user }) {
 
   const loadData = useCallback(async () => {
     try {
-      const [nextSummary, nextBeneficiaries, nextDonations] = await Promise.all([
+      const [nextSummary, nextBeneficiaries, nextDonations, nextCategories] = await Promise.all([
         reuseService.getAdminDashboard(),
         reuseService.listAdminBeneficiaries(),
         reuseService.listDonations(),
+        reuseService.listAdminCategories(),
       ]);
       setSummary(nextSummary);
       setBeneficiaries(nextBeneficiaries);
       setDonations(nextDonations);
+      setCategories(nextCategories);
     } catch (requestError) {
       setError(requestError.message || "We couldn’t load the admin workspace.");
       toast.error(requestError.message || "We couldn’t load the admin workspace.");
@@ -670,6 +705,14 @@ function AdminDashboard({ user }) {
     () => beneficiaries.filter((beneficiary) => beneficiary.verificationStatus === "pending"),
     [beneficiaries],
   );
+  const saveCategoryInList = useCallback((savedCategory) => {
+    setCategories((current) => {
+      const exists = current.some((category) => category._id === savedCategory._id);
+      return exists
+        ? current.map((category) => category._id === savedCategory._id ? savedCategory : category)
+        : [...current, savedCategory];
+    });
+  }, []);
   const openRejectionForm = useCallback((beneficiary) => {
     reset();
     setReviewTarget(beneficiary);
@@ -829,6 +872,7 @@ function AdminDashboard({ user }) {
                 )}
               </section>
             </div>
+            <CategoryManager categories={categories} onSaved={saveCategoryInList} />
           </>
         )}
       </main>

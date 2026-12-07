@@ -1,4 +1,5 @@
 import Beneficiary from "../models/Beneficiary.js";
+import Category from "../models/Category.js";
 import CollectionRequest from "../models/CollectionRequest.js";
 import Donation from "../models/Donation.js";
 import Item from "../models/Item.js";
@@ -29,6 +30,24 @@ const visibleDonationFilter = async (user) => {
 };
 
 export const createDonation = async (req, res) => {
+  const categorySlugs = [...new Set(req.body.items.map((item) => item.category))];
+  const categories = await Category.find({
+    slug: { $in: categorySlugs },
+    isActive: true,
+  }).select("slug itemTypes");
+  const categoryBySlug = new Map(
+    categories.map((category) => [category.slug, category]),
+  );
+  const hasInvalidItemType = req.body.items.some((item) => {
+    const category = categoryBySlug.get(item.category);
+    return !category || !category.itemTypes.some(
+      (itemType) => itemType.toLowerCase() === item.itemType.trim().toLowerCase(),
+    );
+  });
+  if (hasInvalidItemType) {
+    throw httpError(400, "Choose an item type from an active category");
+  }
+
   const beneficiary = await Beneficiary.findOne({
     _id: req.body.beneficiaryId,
     verificationStatus: "verified",

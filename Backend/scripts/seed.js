@@ -2,6 +2,7 @@ import "dotenv/config";
 import { randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import Beneficiary from "../models/Beneficiary.js";
+import Category from "../models/Category.js";
 import CollectionRequest from "../models/CollectionRequest.js";
 import Donation from "../models/Donation.js";
 import Item from "../models/Item.js";
@@ -60,9 +61,54 @@ const seedAdmin = async () => {
   console.info("Admin account created.");
 };
 
+const seedCategories = async () => {
+  const defaults = [
+    {
+      name: "Clothing",
+      slug: "clothes",
+      itemTypes: [
+        "Adult jackets",
+        "Shirts",
+        "Trousers",
+        "Dresses",
+        "Childrenswear",
+        "Other clothing",
+      ],
+    },
+    {
+      name: "Household",
+      slug: "household",
+      itemTypes: [
+        "Kitchen utensils",
+        "Bedding",
+        "Furniture",
+        "Books",
+        "Home decor",
+        "Other household items",
+      ],
+    },
+  ];
+
+  await Promise.all(
+    defaults.map(({ slug, ...category }) =>
+      Category.findOneAndUpdate(
+        { slug },
+        { $setOnInsert: { slug, ...category } },
+        {
+          returnDocument: "after",
+          upsert: true,
+          runValidators: true,
+          setDefaultsOnInsert: true,
+        },
+      ),
+    ),
+  );
+};
+
 const seed = async () => {
   await connectDB();
   await seedAdmin();
+  await seedCategories();
 
   const donor = await upsertSampleUser({
     email: "sample.donor@reuseconnect.test",
@@ -159,7 +205,7 @@ const seed = async () => {
     { returnDocument: "after", upsert: true, runValidators: true },
   );
 
-  console.info("Sample donor, verified beneficiary, location, donation, and collection seeded.");
+  console.info("Sample categories, donor, verified beneficiary, location, donation, and collection seeded.");
 };
 
 const run = async () => {
