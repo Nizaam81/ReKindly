@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Category from "../models/Category.js";
+import Complaint from "../models/Complaint.js";
 import Item from "../models/Item.js";
 import Notification from "../models/Notification.js";
 import User from "../models/User.js";
@@ -52,6 +53,26 @@ test("category model requires a stable key and unique item types", async () => {
   });
 });
 
+test("complaint model defaults to an open report and validates the reporter role", async () => {
+  const complaint = new Complaint({
+    donation: "507f1f77bcf86cd799439011",
+    reporter: "507f1f77bcf86cd799439012",
+    reporterRole: "donor",
+    category: "collection",
+    description: "Pickup did not happen as scheduled.",
+  });
+  await complaint.validate();
+  assert.equal(complaint.status, "open");
+  assert.equal(complaint.closedAt, null);
+
+  complaint.reporterRole = "admin";
+  await assert.rejects(complaint.validate(), (error) => {
+    assert.equal(error.name, "ValidationError");
+    assert.ok(error.errors.reporterRole);
+    return true;
+  });
+});
+
 test("notification model validates recipient events and defaults to unread", async () => {
   const notification = new Notification({
     recipient: "507f1f77bcf86cd799439011",
@@ -64,6 +85,10 @@ test("notification model validates recipient events and defaults to unread", asy
   });
   await notification.validate();
   assert.equal(notification.readAt, null);
+
+  notification.type = "complaint_update";
+  notification.resourceType = "complaint";
+  await notification.validate();
 
   notification.type = "unknown";
   await assert.rejects(notification.validate(), (error) => {

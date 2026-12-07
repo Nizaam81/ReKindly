@@ -231,13 +231,15 @@
 .donation-row__main { display: grid; gap: 4px; min-width: 0; }
 .donation-row__main strong { overflow: hidden; color: #3d5a5d; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .donation-row__main span { overflow: hidden; color: #87999b; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.donation-row__report { justify-self: start; font-size: 9px; }
 .donation-row__date { display: flex; align-items: center; gap: 5px; color: #849395; font-size: 9px; white-space: nowrap; }
 .donation-row__date svg { color: #6b9690; }
 .status-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 23px; padding: 0 8px; border-radius: 99px; color: #28796f; background: #e4f2ee; font-size: 9px; font-weight: 650; white-space: nowrap; }
-.status-pill--requested, .status-pill--pending { color: #986442; background: #faeee5; }
+.status-pill--requested, .status-pill--pending, .status-pill--open, .status-pill--in_review { color: #986442; background: #faeee5; }
 .status-pill--accepted, .status-pill--scheduled { color: #537984; background: #e8f1f2; }
 .status-pill--collected, .status-pill--received, .status-pill--completed, .status-pill--verified { color: #28796f; background: #e2f2ec; }
-.status-pill--cancelled, .status-pill--rejected { color: #ad5d54; background: #f8e9e6; }
+.status-pill--resolved { color: #28796f; background: #e2f2ec; }
+.status-pill--cancelled, .status-pill--rejected, .status-pill--dismissed { color: #ad5d54; background: #f8e9e6; }
 .empty-state { display: flex; min-height: 240px; flex-direction: column; align-items: center; justify-content: center; padding: 22px; text-align: center; }
 .empty-state__icon { display: grid; width: 43px; height: 43px; place-items: center; margin-bottom: 12px; border-radius: 14px; color: #2c7d72; background: #e4f2ee; }
 .empty-state h3 { margin: 0 0 6px; font-size: 13px; }
@@ -293,6 +295,7 @@
 .request-card__title span { color: #89948b; font-size: 9px; }
 .request-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 9px 0 0 45px; }
 .request-card__meta > span:not(.status-pill) { display: inline-flex; align-items: center; gap: 4px; color: #849395; font-size: 9px; }
+.request-card__report { margin: 8px 0 0 45px; font-size: 9px; }
 .request-schedule-form { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 7px; }
 .request-schedule-form input, .request-schedule-form select { min-height: 34px; padding: 6px 8px; border: 1px solid #dfe8e4; border-radius: 8px; color: #4c6467; background: #fff; font-size: 10px; }
 .request-schedule-form__date input { width: 135px; }
@@ -311,6 +314,33 @@
 .admin-report-card p { margin: 5px 0 0; color: var(--muted); font-size: 9px; line-height: 1.55; }
 .admin-panels-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(290px, .9fr); align-items: start; gap: 15px; }
 .admin-section { min-width: 0; padding: 19px; }
+.complaint-history, .complaint-queue { margin-top: 15px; padding: 19px; }
+.complaint-history__list, .complaint-queue__list { display: grid; }
+.complaint-history__actions { display: flex; align-items: center; gap: 7px; }
+.complaint-history__message, .complaint-queue__message { display: flex; align-items: center; gap: 9px; padding: 14px 0; color: #788b8d; font-size: 10px; }
+.complaint-history__message svg { flex: 0 0 auto; color: #6b9690; }
+.complaint-history-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 14px 0; border-top: 1px solid #e8eeea; }
+.complaint-history-row__icon, .complaint-report__icon { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 9px; color: #2e8176; background: #e4f2ee; }
+.complaint-history-row__content { min-width: 0; }
+.complaint-history-row__heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.complaint-history-row__heading strong { color: #3d5a5d; font-size: 10px; }
+.complaint-history-row__donation { display: block; margin-top: 5px; color: #87999b; font-size: 9px; }
+.complaint-history-row__content > p { margin: 7px 0 0; color: #607679; font-size: 10px; line-height: 1.6; overflow-wrap: anywhere; }
+.complaint-history-row__date { display: inline-flex; align-items: center; gap: 4px; color: #849395; font-size: 9px; white-space: nowrap; }
+.complaint-history-row__note, .complaint-report__note { display: grid; gap: 4px; margin-top: 9px; padding: 9px 10px; border-radius: 8px; color: #536e70; background: #edf5f2; font-size: 9px; line-height: 1.6; }
+.complaint-history-row__note p { margin: 0; overflow-wrap: anywhere; }
+.complaint-queue__filter select { min-height: 34px; padding: 6px 9px; border: 1px solid #dfe8e4; border-radius: 8px; color: #536e70; background: #fff; font-size: 10px; }
+.complaint-report { padding: 14px 0; border-top: 1px solid #e8eeea; }
+.complaint-report__heading { display: flex; align-items: center; gap: 9px; }
+.complaint-report__heading > div { display: grid; min-width: 0; flex: 1; gap: 4px; }
+.complaint-report__heading strong { overflow: hidden; color: #29494c; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.complaint-report__heading > div > span { color: #788b8d; font-size: 9px; }
+.complaint-report > p { margin: 10px 0 7px; color: #607679; font-size: 10px; line-height: 1.65; overflow-wrap: anywhere; }
+.complaint-report__meta { display: flex; flex-wrap: wrap; gap: 5px 12px; color: #849395; font-size: 9px; }
+.complaint-report__actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+.complaint-review-summary { margin-bottom: 15px; padding: 11px; border-radius: 9px; background: #edf5f2; }
+.complaint-review-summary strong { color: #315256; font-size: 10px; }
+.complaint-review-summary p { margin: 6px 0 0; color: #536e70; font-size: 10px; line-height: 1.6; overflow-wrap: anywhere; }
 .category-manager { margin-top: 15px; }
 .category-manager__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 11px; }
 .category-card { min-width: 0; padding: 13px; border: 1px solid #e8eeea; border-radius: 12px; background: #fff; }
@@ -409,6 +439,11 @@
   .admin-report-grid { grid-template-columns: 1fr; gap: 8px; }
   .admin-report-card { padding: 14px; }
   .admin-section { padding: 15px 13px; }
+  .complaint-history, .complaint-queue { padding: 15px 13px; }
+  .complaint-history-row { grid-template-columns: 31px minmax(0, 1fr); gap: 8px; }
+  .complaint-history-row__date { grid-column: 2; }
+  .complaint-report__heading { flex-wrap: wrap; }
+  .complaint-report__heading > .status-pill { margin-left: 40px; }
   .admin-review-card__header { flex-wrap: wrap; }
   .admin-review-card__header > span:last-child { margin-left: 45px; }
   .admin-review-card__actions { flex-wrap: wrap; }

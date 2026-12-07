@@ -15,6 +15,7 @@ const notificationSchema = new mongoose.Schema(
         "donation_request",
         "verification_update",
         "partner_application",
+        "complaint_update",
       ],
       required: true,
     },
@@ -22,7 +23,7 @@ const notificationSchema = new mongoose.Schema(
     message: { type: String, required: true, trim: true, maxlength: 500 },
     resourceType: {
       type: String,
-      enum: ["donation", "beneficiary"],
+      enum: ["donation", "beneficiary", "complaint"],
       required: true,
     },
     resourceId: {

@@ -11,6 +11,13 @@ const statuses = [
   "completed",
   "cancelled",
 ];
+const complaintCategories = [
+  "collection",
+  "item_condition",
+  "partner_conduct",
+  "other",
+];
+const complaintReviewStatuses = ["in_review", "resolved", "dismissed"];
 
 const isString = (value) => typeof value === "string" && value.trim().length > 0;
 const addStringError = (errors, body, field, label) => {
@@ -232,6 +239,48 @@ export const validateCollectionUpdate = (body) => {
   }
   if (body.statusNote !== undefined && typeof body.statusNote !== "string") {
     errors.push("Status note must be a string");
+  }
+  return errors;
+};
+
+export const validateComplaint = (body) => {
+  const errors = [];
+  if (
+    typeof body.donationId !== "string" ||
+    !objectIdPattern.test(body.donationId)
+  ) {
+    errors.push("A valid donationId is required");
+  }
+  if (!complaintCategories.includes(body.category)) {
+    errors.push("Choose a valid issue category");
+  }
+  if (!isString(body.description)) {
+    errors.push("Describe the issue");
+  } else if (body.description.trim().length < 10) {
+    errors.push("Issue description must be at least 10 characters");
+  } else if (body.description.length > 2000) {
+    errors.push("Issue description must be at most 2000 characters");
+  }
+  return errors;
+};
+
+export const validateComplaintReview = (body) => {
+  const errors = [];
+  if (!complaintReviewStatuses.includes(body.status)) {
+    errors.push("Choose a valid review status");
+  }
+  if (body.adminNote !== undefined) {
+    if (typeof body.adminNote !== "string") {
+      errors.push("Admin note must be a string");
+    } else if (body.adminNote.length > 1000) {
+      errors.push("Admin note must be at most 1000 characters");
+    }
+  }
+  if (
+    ["resolved", "dismissed"].includes(body.status) &&
+    !isString(body.adminNote)
+  ) {
+    errors.push("Add a note when closing an issue report");
   }
   return errors;
 };

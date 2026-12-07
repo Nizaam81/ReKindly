@@ -7,6 +7,7 @@ import {
   CalendarDays,
   Check,
   Clock3,
+  Flag,
   Home,
   LogOut,
   MapPin,
@@ -23,6 +24,9 @@ import { useForm, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
 import Brand from "../components/Brand.jsx";
 import CategoryManager from "../components/CategoryManager.jsx";
+import ComplaintHistory from "../components/ComplaintHistory.jsx";
+import ComplaintQueue from "../components/ComplaintQueue.jsx";
+import IssueReportForm from "../components/IssueReportForm.jsx";
 import Modal from "../components/Modal.jsx";
 import NotificationCenter from "../components/NotificationCenter.jsx";
 import PageLoader from "../components/PageLoader.jsx";
@@ -266,7 +270,7 @@ function DonationForm({ beneficiaries, locations, categories, categoriesLoading,
   );
 }
 
-const DonationRow = memo(function DonationRow({ donation, request }) {
+const DonationRow = memo(function DonationRow({ donation, request, onReport }) {
   const itemCount = donation.items?.reduce((total, item) => total + item.quantity, 0) || 0;
   return (
     <article className="donation-row">
@@ -274,6 +278,9 @@ const DonationRow = memo(function DonationRow({ donation, request }) {
       <div className="donation-row__main">
         <strong>{donation.items?.map((item) => item.itemType).join(", ") || "Donation request"}</strong>
         <span>{donation.beneficiary?.name || "Community partner"} · {itemCount} item{itemCount === 1 ? "" : "s"}</span>
+        <button className="text-button donation-row__report" onClick={() => onReport(donation)}>
+          <Flag size={13} /> Report an issue
+        </button>
       </div>
       <div className="donation-row__date"><CalendarDays size={15} />{formatDate(request?.preferredDate || donation.createdAt)}</div>
       <span className={statusClass(donation.status)}>{formatStatus(donation.status)}</span>
@@ -287,25 +294,29 @@ function DonorDashboard({ user }) {
   const [beneficiaries, setBeneficiaries] = useState([]);
   const [locations, setLocations] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showDonationForm, setShowDonationForm] = useState(false);
   const [showAddressForm, setShowAddressForm] = useState(false);
+  const [complaintTarget, setComplaintTarget] = useState(null);
 
   const loadData = useCallback(async () => {
     try {
-      const [nextDonations, nextRequests, nextBeneficiaries, nextLocations, nextCategories] = await Promise.all([
+      const [nextDonations, nextRequests, nextBeneficiaries, nextLocations, nextCategories, nextComplaints] = await Promise.all([
         reuseService.listDonations(),
         reuseService.listCollectionRequests(),
         reuseService.listBeneficiaries(),
         reuseService.listLocations(),
         reuseService.listCategories(),
+        reuseService.listComplaints(),
       ]);
       setDonations(nextDonations);
       setRequests(nextRequests);
       setBeneficiaries(nextBeneficiaries);
       setLocations(nextLocations);
       setCategories(nextCategories);
+      setComplaints(nextComplaints);
       setError("");
     } catch (requestError) {
       setError(requestError.message || "We couldn’t load your dashboard.");
@@ -330,6 +341,7 @@ function DonorDashboard({ user }) {
     () => new Map(requests.map((request) => [request.donation?._id, request])),
     [requests],
   );
+  const openComplaintForm = useCallback((donation) => setComplaintTarget(donation), []);
   const stats = useMemo(() => {
     const itemCount = donations.reduce(
       (total, donation) => total + (donation.items || []).reduce((sum, item) => sum + item.quantity, 0),
@@ -381,6 +393,7 @@ function DonorDashboard({ user }) {
                     key={donation._id}
                     donation={donation}
                     request={requestByDonationId.get(donation._id)}
+                    onReport={openComplaintForm}
                   />
                 ))}
               </div>
@@ -415,6 +428,7 @@ function DonorDashboard({ user }) {
             </section>
           </aside>
         </div>
+        <ComplaintHistory complaints={complaints} loading={loading} onRefresh={refreshData} />
       </main>
       {showDonationForm && (
         <DonationForm
@@ -434,6 +448,16 @@ function DonorDashboard({ user }) {
           onCancel={() => setShowAddressForm(false)}
           onSaved={() => {
             setShowAddressForm(false);
+            refreshData();
+          }}
+        />
+      )}
+      {complaintTarget && (
+        <IssueReportForm
+          donation={complaintTarget}
+          onCancel={() => setComplaintTarget(null)}
+          onCreated={() => {
+            setComplaintTarget(null);
             refreshData();
           }}
         />
@@ -527,21 +551,25 @@ function SchedulePickupForm({ request, isWorking, onSchedule }) {
 function RecipientDashboard({ user }) {
   const [beneficiary, setBeneficiary] = useState(undefined);
   const [requests, setRequests] = useState([]);
+  const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [workingId, setWorkingId] = useState(null);
   const [error, setError] = useState("");
+  const [complaintTarget, setComplaintTarget] = useState(null);
 
   const loadData = useCallback(async () => {
     try {
-      const [profile, collectionRequests] = await Promise.all([
+      const [profile, collectionRequests, issueReports] = await Promise.all([
         reuseService.getMyBeneficiary().catch((requestError) => {
           if (requestError.status === 404) return null;
           throw requestError;
         }),
         reuseService.listCollectionRequests(),
+        reuseService.listComplaints(),
       ]);
       setBeneficiary(profile);
       setRequests(collectionRequests);
+      setComplaints(issueReports);
       setError("");
     } catch (requestError) {
       setError(requestError.message || "We couldn’t load your partner space.");
@@ -575,6 +603,7 @@ function RecipientDashboard({ user }) {
       setWorkingId(null);
     }
   };
+  const openComplaintForm = useCallback((donation) => setComplaintTarget(donation), []);
 
   if (loading) {
     return <DashboardShell user={user}><PageLoader label="Loading your partner space" /></DashboardShell>;
@@ -625,6 +654,11 @@ function RecipientDashboard({ user }) {
                         <div className="request-card__content">
                           <div className="request-card__title"><span className="donation-row__icon"><Package size={19} /></span><div><strong>{request.donation?.items?.map((item) => item.itemType).join(", ") || "Donation request"}</strong><span>From {request.donor?.fullName || "a community donor"}</span></div></div>
                           <div className="request-card__meta"><span><CalendarDays size={15} />{formatDate(request.scheduledDate || request.preferredDate)}</span><span><Clock3 size={15} />{formatStatus(request.timeSlot)}</span><span className={statusClass(request.status)}>{formatStatus(request.status)}</span></div>
+                          {request.donation?._id && (
+                            <button className="text-button request-card__report" onClick={() => openComplaintForm(request.donation)}>
+                              <Flag size={13} /> Report an issue
+                            </button>
+                          )}
                         </div>
                         {nextStatus === "scheduled" && beneficiary.verificationStatus === "verified" && (
                           <SchedulePickupForm
@@ -648,9 +682,20 @@ function RecipientDashboard({ user }) {
                 </div>
               )}
             </section>
+            <ComplaintHistory complaints={complaints} loading={loading} onRefresh={refreshData} />
           </>
         )}
       </main>
+      {complaintTarget && (
+        <IssueReportForm
+          donation={complaintTarget}
+          onCancel={() => setComplaintTarget(null)}
+          onCreated={() => {
+            setComplaintTarget(null);
+            refreshData();
+          }}
+        />
+      )}
     </DashboardShell>
   );
 }
@@ -660,6 +705,7 @@ function AdminDashboard({ user }) {
   const [beneficiaries, setBeneficiaries] = useState([]);
   const [donations, setDonations] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [workingId, setWorkingId] = useState("");
@@ -673,16 +719,18 @@ function AdminDashboard({ user }) {
 
   const loadData = useCallback(async () => {
     try {
-      const [nextSummary, nextBeneficiaries, nextDonations, nextCategories] = await Promise.all([
+      const [nextSummary, nextBeneficiaries, nextDonations, nextCategories, nextComplaints] = await Promise.all([
         reuseService.getAdminDashboard(),
         reuseService.listAdminBeneficiaries(),
         reuseService.listDonations(),
         reuseService.listAdminCategories(),
+        reuseService.listAdminComplaints(),
       ]);
       setSummary(nextSummary);
       setBeneficiaries(nextBeneficiaries);
       setDonations(nextDonations);
       setCategories(nextCategories);
+      setComplaints(nextComplaints);
     } catch (requestError) {
       setError(requestError.message || "We couldn’t load the admin workspace.");
       toast.error(requestError.message || "We couldn’t load the admin workspace.");
@@ -712,6 +760,13 @@ function AdminDashboard({ user }) {
         ? current.map((category) => category._id === savedCategory._id ? savedCategory : category)
         : [...current, savedCategory];
     });
+  }, []);
+  const saveComplaintInList = useCallback((savedComplaint) => {
+    setComplaints((current) =>
+      current.map((complaint) =>
+        complaint._id === savedComplaint._id ? savedComplaint : complaint,
+      ),
+    );
   }, []);
   const openRejectionForm = useCallback((beneficiary) => {
     reset();
@@ -873,6 +928,11 @@ function AdminDashboard({ user }) {
               </section>
             </div>
             <CategoryManager categories={categories} onSaved={saveCategoryInList} />
+            <ComplaintQueue
+              complaints={complaints}
+              loading={loading}
+              onSaved={saveComplaintInList}
+            />
           </>
         )}
       </main>

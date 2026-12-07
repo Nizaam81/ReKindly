@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useState } from "react";
-import { Bell, CheckCheck, Package, ShieldCheck } from "lucide-react";
+import { Bell, CheckCheck, Flag, Package, ShieldCheck } from "lucide-react";
 import toast from "react-hot-toast";
 import * as reuseService from "../services/reuseService.js";
 import { formatDate } from "../utils/formatters.js";
@@ -101,7 +101,7 @@ const NotificationCenter = memo(function NotificationCenter() {
       {isOpen && (
         <section className="notification-panel" id="notification-panel" aria-label="Notifications">
           <header className="notification-panel__header">
-            <div><strong>Notifications</strong><span>Collection and partner updates</span></div>
+            <div><strong>Notifications</strong><span>Collection, partner, and issue updates</span></div>
             <button
               className="text-button"
               type="button"
@@ -127,9 +127,11 @@ const NotificationCenter = memo(function NotificationCenter() {
           ) : (
             <div className="notification-list">
               {notifications.map((notification) => {
-                const Icon = ["collection_update", "donation_request"].includes(notification.type)
-                  ? Package
-                  : ShieldCheck;
+                const Icon = notification.type === "complaint_update"
+                  ? Flag
+                  : ["collection_update", "donation_request"].includes(notification.type)
+                    ? Package
+                    : ShieldCheck;
                 return (
                   <button
                     className={`notification-item${notification.readAt ? "" : " notification-item--unread"}`}

@@ -25,6 +25,26 @@ export const listAdminCategories = async () => {
   return response.data.categories;
 };
 
+export const listComplaints = async () => {
+  const response = await apiRequest("/complaints");
+  return response.data.complaints;
+};
+
+export const createComplaint = async (details) => {
+  const response = await postJson("/complaints", details);
+  return response.data.complaint;
+};
+
+export const listAdminComplaints = async () => {
+  const response = await apiRequest("/admin/complaints");
+  return response.data.complaints;
+};
+
+export const reviewComplaint = async (id, details) => {
+  const response = await patchJson(`/admin/complaints/${id}`, details);
+  return response.data.complaint;
+};
+
 export const createCategory = async (details) => {
   const response = await postJson("/admin/categories", details);
   return response.data.category;
