@@ -107,6 +107,36 @@
 .site-footer .brand__mark { width: 30px; height: 30px; border-radius: 10px; }
 .site-footer p, .site-footer > span { margin: 0; color: #849396; font-size: 10px; }
 
+.partner-directory { display: flex; min-height: 100vh; flex-direction: column; background: var(--cream); }
+.partner-directory__main { flex: 1; padding-block: 52px 68px; }
+.partner-directory__intro { max-width: 720px; margin: 0 auto 30px; text-align: center; }
+.partner-directory__intro h1 { margin: 13px 0 11px; color: var(--ink); font-size: clamp(34px, 4.5vw, 49px); font-weight: 540; letter-spacing: -2.4px; line-height: 1.08; }
+.partner-directory__intro p { max-width: 540px; margin: 0 auto; color: #718487; font-size: 13px; line-height: 1.75; }
+.partner-directory__controls { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 9px; margin-bottom: 12px; }
+.partner-directory__search { position: relative; display: flex; align-items: center; }
+.partner-directory__search > svg { position: absolute; left: 11px; color: #849395; }
+.partner-directory__search input, .partner-directory__filter select { width: 100%; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid #dfe8e4; border-radius: 9px; outline: 0; color: #536e70; background: #fffdf9; font: inherit; font-size: 11px; }
+.partner-directory__search input { padding-left: 35px; }
+.partner-directory__search input:focus, .partner-directory__filter select:focus { border-color: #5aa89b; box-shadow: 0 0 0 3px rgba(20, 120, 110, .1); }
+.partner-directory__count { min-height: 28px; color: #849395; font-size: 10px; }
+.partner-directory__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; gap: 13px; }
+.partner-directory-card { min-width: 0; padding: 18px; }
+.partner-directory-card__heading { display: grid; grid-template-columns: 39px minmax(0, 1fr) 22px; align-items: center; gap: 10px; }
+.partner-directory-card__icon { display: grid; width: 39px; height: 39px; place-items: center; border-radius: 12px; color: #28796f; background: #e4f2ee; }
+.partner-directory-card__heading > div { min-width: 0; }
+.partner-directory-card__heading h2 { overflow: hidden; margin: 0 0 4px; color: #29494c; font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.partner-directory-card__heading > div > span { color: #849395; font-size: 9px; }
+.partner-directory-card__verified { display: grid; place-items: center; color: #2b8277; }
+.partner-directory-card__description { min-height: 54px; margin: 15px 0; color: #6d8183; font-size: 11px; line-height: 1.7; overflow-wrap: anywhere; }
+.partner-directory-card__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid #e8eeea; padding-top: 12px; }
+.partner-directory-card__actions .text-button { font-size: 10px; }
+.partner-directory-card .partner-reviews-panel { margin-top: 13px; }
+.partner-directory__message { display: grid; min-height: 210px; justify-items: center; align-content: center; padding: 24px; text-align: center; }
+.partner-directory__message-icon { display: grid; width: 42px; height: 42px; place-items: center; margin-bottom: 10px; border-radius: 13px; color: #28796f; background: #e4f2ee; }
+.partner-directory__message h2 { margin: 0 0 7px; color: #29494c; font-size: 15px; }
+.partner-directory__message p { max-width: 420px; margin: 0 0 12px; color: #788b8d; font-size: 10px; line-height: 1.7; }
+.partner-directory__message .button { margin-top: 5px; }
+
 .auth-page { display: grid; min-height: 100vh; grid-template-columns: minmax(0, 1.12fr) minmax(360px, .88fr); background: var(--paper); }
 .auth-page__left { position: relative; display: flex; flex-direction: column; min-height: 100vh; padding: 30px clamp(28px, 7vw, 105px) 36px; }
 .auth-topbar { display: flex; align-items: center; justify-content: space-between; }
@@ -465,6 +495,9 @@
   .closing-cta h2 { font-size: 25px; }
   .site-footer { min-height: 80px; flex-wrap: wrap; gap: 8px; padding-block: 14px; }
   .site-footer p { order: 3; width: 100%; }
+  .partner-directory__main { padding-block: 36px 48px; }
+  .partner-directory__controls { grid-template-columns: 1fr; }
+  .partner-directory__grid { grid-template-columns: 1fr; }
   .auth-page { grid-template-columns: 1fr; }
   .auth-page__left { min-height: 100vh; padding: 22px 24px 30px; }
   .auth-form-wrap { width: min(100%, 430px); padding-block: 48px; }

@@ -1,5 +1,4 @@
 import {
-  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   Check,
@@ -39,6 +38,7 @@ export default function LandingPage() {
           <nav className="site-nav" aria-label="Main navigation">
             <a href="#how-it-works">How it works</a>
             <a href="#our-promise">Our promise</a>
+            <Link to="/partners">Community partners</Link>
           </nav>
           <div className="site-header__actions">
             <Link className="button button--quiet" to="/auth?mode=login">
@@ -65,9 +65,9 @@ export default function LandingPage() {
               <Link className="button button--primary button--large" to="/auth?mode=register">
                 Make your first donation <ArrowRight size={18} />
               </Link>
-              <a className="text-link" href="#how-it-works">
-                See how it works <ArrowDown size={16} />
-              </a>
+              <Link className="text-link" to="/partners">
+                Explore verified partners <ArrowRight size={16} />
+              </Link>
             </div>
             <div className="hero__trust">
               <div className="avatar-stack" aria-hidden="true">

@@ -8,6 +8,7 @@ import { loadCurrentUser } from "./authSlice.js";
 const LandingPage = lazy(() => import("../pages/LandingPage.jsx"));
 const AuthPage = lazy(() => import("../pages/AuthPage.jsx"));
 const DashboardPage = lazy(() => import("../pages/DashboardPage.jsx"));
+const PartnerDirectoryPage = lazy(() => import("../pages/PartnerDirectoryPage.jsx"));
 const NotFoundPage = lazy(() => import("../pages/NotFoundPage.jsx"));
 
 export default function AppRouter() {
@@ -24,6 +25,7 @@ export default function AppRouter() {
     <Suspense fallback={<PageLoader />}>
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/partners" element={<PartnerDirectoryPage />} />
         <Route path="/auth" element={<AuthPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
