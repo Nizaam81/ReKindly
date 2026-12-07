@@ -886,14 +886,14 @@ function BeneficiaryOnboarding({ onCreated }) {
   );
 }
 
-function SchedulePickupForm({ request, isWorking, onSchedule }) {
+function SchedulePickupForm({ request, isWorking, onSchedule, isRescheduling = false }) {
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm({
     defaultValues: {
-      scheduledDate: request.preferredDate?.slice(0, 10) || "",
+      scheduledDate: (isRescheduling ? request.scheduledDate : request.preferredDate)?.slice(0, 10) || "",
       timeSlot: request.timeSlot,
     },
   });
@@ -921,7 +921,7 @@ function SchedulePickupForm({ request, isWorking, onSchedule }) {
       </label>
       {errors.scheduledDate && <FieldError>{errors.scheduledDate.message}</FieldError>}
       <button className="button button--small button--outline" disabled={isWorking}>
-        {isWorking ? "Saving…" : "Schedule pickup"} <ArrowRight size={15} />
+        {isWorking ? "Saving…" : isRescheduling ? "Reschedule pickup" : "Schedule pickup"} <ArrowRight size={15} />
       </button>
     </form>
   );
@@ -1040,11 +1040,16 @@ function RecipientDashboard({ user }) {
   }, [requestSearch, requestStatusFilter, requests]);
 
   const advanceRequest = async (request, status, schedule = {}) => {
+    const isRescheduling = status === "scheduled" && request.status === "scheduled";
     setWorkingId(request._id);
     try {
       const values = { status, ...schedule };
       await reuseService.updateCollectionStatus(request._id, values);
-      toast.success(`Collection marked ${formatStatus(status).toLowerCase()}.`);
+      toast.success(
+        isRescheduling
+          ? "Pickup rescheduled. The donor has been notified."
+          : `Collection marked ${formatStatus(status).toLowerCase()}.`,
+      );
       await refreshData();
     } catch (requestError) {
       toast.error(requestError.message || "Could not update this collection.");
@@ -1189,11 +1194,12 @@ function RecipientDashboard({ user }) {
                             </button>
                           )}
                         </div>
-                        {nextStatus === "scheduled" && beneficiary.verificationStatus === "verified" && (
+                        {(nextStatus === "scheduled" || request.status === "scheduled") && beneficiary.verificationStatus === "verified" && (
                           <SchedulePickupForm
                             request={request}
                             isWorking={workingId === request._id}
-                            onSchedule={(schedule) => advanceRequest(request, nextStatus, schedule)}
+                            isRescheduling={request.status === "scheduled"}
+                            onSchedule={(schedule) => advanceRequest(request, "scheduled", schedule)}
                           />
                         )}
                         {nextStatus && nextStatus !== "scheduled" && beneficiary.verificationStatus === "verified" && (

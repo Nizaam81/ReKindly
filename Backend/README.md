@@ -63,7 +63,8 @@ server and returned without exposing implementation details.
   Donors may cancel a request before collection; recipients advance it through
   acceptance, scheduling, collection, receipt, and completion. Verified
   recipients may decline a new request with a reason, which is retained in
-  tracking and included in the donor notification.
+  tracking and included in the donor notification. A partner can also update a
+  scheduled pickup's date or time slot; the donor receives the new schedule.
 - Donors and registered recipients can submit donation-linked issue reports at
   `POST /api/v1/complaints` and view their latest 50 reports at
   `GET /api/v1/complaints`. Admins review the latest 100 at

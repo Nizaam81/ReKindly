@@ -243,8 +243,12 @@ export const updateCollectionStatus = async (req, res) => {
   const { status } = req.body;
   const canCancel = status === "cancelled" && (isAdmin || isDonor);
   const canAdvance = isAdmin || isBeneficiaryUser;
+  const isReschedule =
+    status === "scheduled" &&
+    collectionRequest.status === "scheduled" &&
+    (isAdmin || isBeneficiaryUser);
   if (
-    !allowedTransitions[collectionRequest.status].includes(status) ||
+    (!allowedTransitions[collectionRequest.status].includes(status) && !isReschedule) ||
     (!canCancel && !canAdvance)
   ) {
     throw httpError(400, "This collection status transition is not allowed");
@@ -274,9 +278,12 @@ export const updateCollectionStatus = async (req, res) => {
   }
 
   const statusLabel = status.replace(/_/g, " ");
+  const partnerName = beneficiary?.name || "your community partner";
   const donorMessage = status === "declined"
     ? `${beneficiary?.name || "Your community partner"} declined your donation request. Reason: ${statusNote}`.slice(0, 500)
-    : `Your doorstep collection with ${beneficiary?.name || "your community partner"} is now ${statusLabel}.`;
+    : status === "scheduled"
+      ? `Your doorstep collection with ${partnerName} is ${previousStatus === "scheduled" ? "rescheduled" : "scheduled"} for ${collectionRequest.scheduledDate.toISOString().slice(0, 10)} (${collectionRequest.timeSlot}).`
+      : `Your doorstep collection with ${partnerName} is now ${statusLabel}.`;
   const notificationDrafts = [
     {
       recipient: collectionRequest.donor,
