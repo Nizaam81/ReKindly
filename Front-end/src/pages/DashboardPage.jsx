@@ -27,6 +27,7 @@ import {
   TrendingUp,
   Trash2,
   Users,
+  XCircle,
 } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
@@ -389,9 +390,17 @@ function DonationTimeline({ donation, request }) {
   );
 }
 
-const DonationRow = memo(function DonationRow({ donation, request, onReport, onRate }) {
+const DonationRow = memo(function DonationRow({
+  donation,
+  request,
+  onReport,
+  onRate,
+  onCancel,
+  cancellingRequestId,
+}) {
   const [trackingExpanded, setTrackingExpanded] = useState(false);
   const itemCount = donation.items?.reduce((total, item) => total + item.quantity, 0) || 0;
+  const canCancel = ["requested", "accepted", "scheduled"].includes(request?.status);
   return (
     <article className="donation-row">
       <span className="donation-row__icon"><Shirt size={19} /></span>
@@ -412,6 +421,16 @@ const DonationRow = memo(function DonationRow({ donation, request, onReport, onR
           <button className="text-button donation-row__report" type="button" onClick={() => onReport(donation)}>
             <Flag size={13} /> Report an issue
           </button>
+          {canCancel && (
+            <button
+              className="text-button donation-row__cancel"
+              type="button"
+              onClick={() => onCancel(donation, request)}
+              disabled={cancellingRequestId === request._id}
+            >
+              <XCircle size={13} /> Cancel pickup
+            </button>
+          )}
           {donation.status === "completed" && (
             donation.review?.rating ? (
               <span className="donation-row__reviewed">
@@ -447,6 +466,8 @@ function DonorDashboard({ user }) {
   const [workingLocationId, setWorkingLocationId] = useState("");
   const [complaintTarget, setComplaintTarget] = useState(null);
   const [ratingTarget, setRatingTarget] = useState(null);
+  const [cancellationTarget, setCancellationTarget] = useState(null);
+  const [cancellingRequestId, setCancellingRequestId] = useState("");
   const [donationSearch, setDonationSearch] = useState("");
   const [donationStatusFilter, setDonationStatusFilter] = useState("all");
 
@@ -508,6 +529,46 @@ function DonorDashboard({ user }) {
   }, [donationSearch, donationStatusFilter, donations]);
   const openComplaintForm = useCallback((donation) => setComplaintTarget(donation), []);
   const openRatingForm = useCallback((donation) => setRatingTarget(donation), []);
+  const openCancellationConfirmation = useCallback((donation, request) => {
+    setCancellationTarget({ donation, request });
+  }, []);
+  const cancelPickup = useCallback(async () => {
+    if (!cancellationTarget) return;
+    const { donation, request } = cancellationTarget;
+    setCancellingRequestId(request._id);
+    try {
+      const updatedRequest = await reuseService.updateCollectionStatus(request._id, {
+        status: "cancelled",
+      });
+      if (updatedRequest?.status !== "cancelled") {
+        throw new Error("The server did not confirm the pickup cancellation.");
+      }
+      setRequests((current) =>
+        current.map((entry) =>
+          entry._id === updatedRequest._id
+            ? {
+                ...entry,
+                ...updatedRequest,
+                donation: entry.donation,
+                donor: entry.donor,
+                beneficiary: entry.beneficiary,
+              }
+            : entry,
+        ),
+      );
+      setDonations((current) =>
+        current.map((entry) =>
+          entry._id === donation._id ? { ...entry, status: "cancelled" } : entry,
+        ),
+      );
+      setCancellationTarget(null);
+      toast.success("Pickup cancelled. Your partner has been notified.");
+    } catch (requestError) {
+      toast.error(requestError.message || "Could not cancel this pickup.");
+    } finally {
+      setCancellingRequestId("");
+    }
+  }, [cancellationTarget]);
   const makeDefaultAddress = useCallback(async (location) => {
     setWorkingLocationId(location._id);
     try {
@@ -622,6 +683,8 @@ function DonorDashboard({ user }) {
                     request={requestByDonationId.get(donation._id)}
                     onReport={openComplaintForm}
                     onRate={openRatingForm}
+                    onCancel={openCancellationConfirmation}
+                    cancellingRequestId={cancellingRequestId}
                   />
                 ))}
               </div>
@@ -740,6 +803,34 @@ function DonorDashboard({ user }) {
             setRatingTarget(null);
           }}
         />
+      )}
+      {cancellationTarget && (
+        <Modal
+          title="Cancel this pickup?"
+          description={`This will cancel the collection request with ${cancellationTarget.donation.beneficiary?.name || "your community partner"} and send them an update. This cannot be undone.`}
+          onClose={() => {
+            if (!cancellingRequestId) setCancellationTarget(null);
+          }}
+        >
+          <div className="modal-actions">
+            <button
+              className="button button--quiet"
+              type="button"
+              onClick={() => setCancellationTarget(null)}
+              disabled={Boolean(cancellingRequestId)}
+            >
+              Keep pickup
+            </button>
+            <button
+              className="button button--primary"
+              type="button"
+              onClick={cancelPickup}
+              disabled={Boolean(cancellingRequestId)}
+            >
+              {cancellingRequestId ? "Cancelling…" : "Confirm cancellation"}
+            </button>
+          </div>
+        </Modal>
       )}
     </DashboardShell>
   );
