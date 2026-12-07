@@ -231,9 +231,32 @@
 .donation-row__main { display: grid; gap: 4px; min-width: 0; }
 .donation-row__main strong { overflow: hidden; color: #3d5a5d; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .donation-row__main span { overflow: hidden; color: #87999b; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
-.donation-row__report { justify-self: start; font-size: 9px; }
+.donation-row__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.donation-row__report, .donation-row__track { justify-self: start; font-size: 9px; }
 .donation-row__date { display: flex; align-items: center; gap: 5px; color: #849395; font-size: 9px; white-space: nowrap; }
 .donation-row__date svg { color: #6b9690; }
+.donation-history-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 8px; margin-bottom: 11px; }
+.donation-history-search { position: relative; display: flex; align-items: center; }
+.donation-history-search > svg { position: absolute; left: 10px; color: #849395; }
+.donation-history-search input, .donation-history-filter select { width: 100%; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid #dfe8e4; border-radius: 8px; outline: 0; color: #536e70; background: #fff; font: inherit; font-size: 10px; }
+.donation-history-search input { padding-left: 32px; }
+.donation-history-search input:focus, .donation-history-filter select:focus { border-color: #5aa89b; box-shadow: 0 0 0 3px rgba(20, 120, 110, .1); }
+.donation-history-empty { padding: 26px 12px; color: #788b8d; font-size: 11px; text-align: center; }
+.donation-history-empty p { margin: 0 0 8px; }
+.donation-row__tracking { grid-column: 1 / -1; margin-top: -1px; padding: 13px 0 16px; border-top: 1px solid #e8eeea; }
+.donation-tracking__unavailable { margin: 0; color: #788b8d; font-size: 10px; }
+.donation-tracking__cancelled { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 11px; color: #ad5d54; font-size: 10px; }
+.donation-tracking__cancelled > span { color: #849395; font-size: 9px; }
+.donation-tracking__cancelled p { width: 100%; margin: 0; color: #788b8d; font-size: 10px; }
+.donation-timeline { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.donation-timeline__step { position: relative; display: grid; min-height: 37px; grid-template-columns: 21px minmax(0, 1fr) auto; align-items: start; gap: 8px; color: #9aa8a6; font-size: 10px; }
+.donation-timeline__step:not(:last-child)::after { position: absolute; top: 20px; bottom: 0; left: 9px; width: 1px; background: #e2e9e6; content: ""; }
+.donation-timeline__marker { z-index: 1; display: grid; width: 20px; height: 20px; place-items: center; border-radius: 50%; color: #a0aeac; background: #f0f3f1; }
+.donation-timeline__step--complete { color: #53746e; }
+.donation-timeline__step--complete .donation-timeline__marker { color: #fff; background: #3c9282; }
+.donation-timeline__step--current { color: #226e64; font-weight: 700; }
+.donation-timeline__step--current .donation-timeline__marker { color: #28796f; background: #e2f2ec; }
+.donation-timeline__date { color: #849395; font-size: 9px; font-weight: 450; text-align: right; }
 .status-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 23px; padding: 0 8px; border-radius: 99px; color: #28796f; background: #e4f2ee; font-size: 9px; font-weight: 650; white-space: nowrap; }
 .status-pill--requested, .status-pill--pending, .status-pill--open, .status-pill--in_review { color: #986442; background: #faeee5; }
 .status-pill--accepted, .status-pill--scheduled { color: #537984; background: #e8f1f2; }
@@ -455,6 +478,7 @@
   .stat-card { min-height: 94px; }
   .dashboard-side { grid-template-columns: 1fr; }
   .donation-panel { padding: 15px 13px 8px; }
+  .donation-history-toolbar { grid-template-columns: minmax(0, 1fr) 125px; }
   .donation-row { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 7px; }
   .donation-row__icon { width: 31px; height: 31px; }
   .donation-row__date { display: none; }
@@ -481,4 +505,7 @@
   .hero-art { left: 50%; width: 480px; margin-left: -240px; transform: scale(.71); transform-origin: top center; }
   .hero__foot { gap: 7px; font-size: 7px; }
   .form-grid { grid-template-columns: 1fr; }
+  .donation-history-toolbar { grid-template-columns: 1fr; }
+  .donation-timeline__step { grid-template-columns: 21px minmax(0, 1fr); }
+  .donation-timeline__date { grid-column: 2; margin-top: -5px; text-align: left; }
 }

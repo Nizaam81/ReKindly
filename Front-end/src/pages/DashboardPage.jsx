@@ -6,6 +6,9 @@ import {
   Building2,
   CalendarDays,
   Check,
+  ChevronDown,
+  ChevronUp,
+  Circle,
   Clock3,
   Flag,
   Home,
@@ -15,6 +18,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Search,
   ShieldCheck,
   Shirt,
   Sparkles,
@@ -40,6 +44,22 @@ import { donationRules } from "../validations/authRules.js";
 import { formatDate, formatStatus, getInitials } from "../utils/formatters.js";
 
 const statusClass = (status = "") => `status-pill status-pill--${status}`;
+const donationStatuses = [
+  "requested",
+  "accepted",
+  "scheduled",
+  "collected",
+  "received",
+  "completed",
+];
+const donationStages = [
+  { status: "requested", label: "Request submitted", dateField: "createdAt" },
+  { status: "accepted", label: "Partner accepted", dateField: "acceptedAt" },
+  { status: "scheduled", label: "Pickup scheduled", dateField: "scheduledDate" },
+  { status: "collected", label: "Items collected", dateField: "collectedAt" },
+  { status: "received", label: "Recipient confirmed", dateField: "receivedAt" },
+  { status: "completed", label: "Handoff complete", dateField: "completedAt" },
+];
 
 const StatCard = memo(function StatCard({ icon: Icon, label, value, note, tone }) {
   return (
@@ -282,7 +302,66 @@ function DonationForm({ beneficiaries, locations, categories, categoriesLoading,
   );
 }
 
+function DonationTimeline({ donation, request }) {
+  if (!request) {
+    return <p className="donation-tracking__unavailable">Collection tracking is not available for this donation.</p>;
+  }
+
+  const isCancelled = request.status === "cancelled";
+  const progressStatus = isCancelled
+    ? request.scheduledDate
+      ? "scheduled"
+      : request.acceptedAt
+        ? "accepted"
+        : "requested"
+    : request.status;
+  const progressIndex = donationStatuses.indexOf(progressStatus);
+  const currentIndex = progressIndex < 0 ? 0 : progressIndex;
+
+  return (
+    <div className="donation-row__tracking">
+      {isCancelled && (
+        <div className="donation-tracking__cancelled">
+          <strong>Collection cancelled</strong>
+          {request.cancelledAt && <span>{formatDate(request.cancelledAt)}</span>}
+          {request.statusNote && <p>{request.statusNote}</p>}
+        </div>
+      )}
+      <ol className="donation-timeline" aria-label="Collection progress">
+        {donationStages.map((stage, index) => {
+          const reached = index <= currentIndex;
+          const isCurrent = !isCancelled && index === currentIndex;
+          const isComplete = index < currentIndex || (isCancelled && reached) || request.status === "completed";
+          const stepDate = stage.status === "requested"
+            ? request.createdAt || donation.createdAt
+            : request[stage.dateField];
+          const stepDescription = stage.status === "scheduled" && stepDate
+            ? `${formatDate(stepDate)} pickup · ${formatStatus(request.timeSlot)}`
+            : stepDate
+              ? formatDate(stepDate)
+              : "";
+
+          return (
+            <li
+              className={`donation-timeline__step${isComplete ? " donation-timeline__step--complete" : ""}${isCurrent ? " donation-timeline__step--current" : ""}`}
+              key={stage.status}
+              aria-current={isCurrent ? "step" : undefined}
+            >
+              <span className="donation-timeline__marker" aria-hidden="true">
+                {isComplete ? <Check size={13} /> : isCurrent ? <Clock3 size={13} /> : <Circle size={11} />}
+              </span>
+              <span className="donation-timeline__label">{stage.label}</span>
+              {stepDescription && <span className="donation-timeline__date">{stepDescription}</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 const DonationRow = memo(function DonationRow({ donation, request, onReport }) {
+  const [trackingExpanded, setTrackingExpanded] = useState(false);
   const itemCount = donation.items?.reduce((total, item) => total + item.quantity, 0) || 0;
   return (
     <article className="donation-row">
@@ -290,12 +369,25 @@ const DonationRow = memo(function DonationRow({ donation, request, onReport }) {
       <div className="donation-row__main">
         <strong>{donation.items?.map((item) => item.itemType).join(", ") || "Donation request"}</strong>
         <span>{donation.beneficiary?.name || "Community partner"} · {itemCount} item{itemCount === 1 ? "" : "s"}</span>
-        <button className="text-button donation-row__report" onClick={() => onReport(donation)}>
-          <Flag size={13} /> Report an issue
-        </button>
+        <div className="donation-row__actions">
+          <button
+            className="text-button donation-row__track"
+            type="button"
+            aria-expanded={trackingExpanded}
+            onClick={() => setTrackingExpanded((expanded) => !expanded)}
+          >
+            <Clock3 size={13} />
+            {trackingExpanded ? "Hide tracking" : "Track collection"}
+            {trackingExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          </button>
+          <button className="text-button donation-row__report" type="button" onClick={() => onReport(donation)}>
+            <Flag size={13} /> Report an issue
+          </button>
+        </div>
       </div>
-      <div className="donation-row__date"><CalendarDays size={15} />{formatDate(request?.preferredDate || donation.createdAt)}</div>
+      <div className="donation-row__date"><CalendarDays size={15} />{formatDate(request?.scheduledDate || request?.preferredDate || donation.createdAt)}</div>
       <span className={statusClass(donation.status)}>{formatStatus(donation.status)}</span>
+      {trackingExpanded && <DonationTimeline donation={donation} request={request} />}
     </article>
   );
 });
@@ -314,6 +406,8 @@ function DonorDashboard({ user }) {
   const [locationToDelete, setLocationToDelete] = useState(null);
   const [workingLocationId, setWorkingLocationId] = useState("");
   const [complaintTarget, setComplaintTarget] = useState(null);
+  const [donationSearch, setDonationSearch] = useState("");
+  const [donationStatusFilter, setDonationStatusFilter] = useState("all");
 
   const loadData = useCallback(async () => {
     try {
@@ -355,6 +449,22 @@ function DonorDashboard({ user }) {
     () => new Map(requests.map((request) => [request.donation?._id, request])),
     [requests],
   );
+  const visibleDonations = useMemo(() => {
+    const search = donationSearch.trim().toLowerCase();
+    return donations.filter((donation) => {
+      const matchesStatus = donationStatusFilter === "all" ||
+        (donationStatusFilter === "active"
+          ? !["completed", "cancelled"].includes(donation.status)
+          : donation.status === donationStatusFilter);
+      const searchableText = [
+        donation.beneficiary?.name,
+        donation.status,
+        ...(donation.items || []).map((item) => item.itemType),
+      ].filter(Boolean).join(" ").toLowerCase();
+      const matchesSearch = !search || searchableText.includes(search);
+      return matchesStatus && matchesSearch;
+    });
+  }, [donationSearch, donationStatusFilter, donations]);
   const openComplaintForm = useCallback((donation) => setComplaintTarget(donation), []);
   const makeDefaultAddress = useCallback(async (location) => {
     setWorkingLocationId(location._id);
@@ -418,8 +528,31 @@ function DonorDashboard({ user }) {
         <div className="dashboard-columns">
           <section className="panel donation-panel">
             <div className="panel-heading">
-              <div><span className="eyebrow">Your activity</span><h2>Recent donations</h2></div>
-              <span className="panel-heading__count">{donations.length} total</span>
+              <div><span className="eyebrow">Your activity</span><h2>Donation history</h2></div>
+              <span className="panel-heading__count">{visibleDonations.length} of {donations.length}</span>
+            </div>
+            <div className="donation-history-toolbar">
+              <label className="donation-history-search">
+                <span className="sr-only">Search donation history</span>
+                <Search size={16} aria-hidden="true" />
+                <input
+                  type="search"
+                  value={donationSearch}
+                  onChange={(event) => setDonationSearch(event.target.value)}
+                  placeholder="Search items or partners"
+                />
+              </label>
+              <label className="donation-history-filter">
+                <span className="sr-only">Filter donation history by status</span>
+                <select value={donationStatusFilter} onChange={(event) => setDonationStatusFilter(event.target.value)}>
+                  <option value="all">All statuses</option>
+                  <option value="active">In progress</option>
+                  {donationStatuses.map((status) => (
+                    <option key={status} value={status}>{formatStatus(status)}</option>
+                  ))}
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </label>
             </div>
             {loading ? <PageLoader label="Loading your donations" /> : error ? (
               <div className="inline-error"><p>{error}</p><button className="text-button" onClick={refreshData}>Try again</button></div>
@@ -430,9 +563,17 @@ function DonorDashboard({ user }) {
                 <p>List useful items and choose a verified community partner for pickup.</p>
                 <button className="text-button" onClick={() => setShowDonationForm(true)}>Create a donation <ArrowRight size={15} /></button>
               </div>
+            ) : visibleDonations.length === 0 ? (
+              <div className="donation-history-empty">
+                <p>No donations match these filters.</p>
+                <button className="text-button" onClick={() => {
+                  setDonationSearch("");
+                  setDonationStatusFilter("all");
+                }}>Clear filters</button>
+              </div>
             ) : (
               <div className="donation-list">
-                {donations.slice(0, 5).map((donation) => (
+                {visibleDonations.map((donation) => (
                   <DonationRow
                     key={donation._id}
                     donation={donation}
