@@ -168,7 +168,7 @@ See the [backend API notes](../Backend/README.md) for endpoint details and the
    `MONGODB_CONNECTION_STRING` and a unique `JWT_SECRET` of at least 32 random
    bytes; configure `Front-end/.env` with
    `VITE_API_BASE_URL` if the API is not at its default local address.
-3. Start the backend with `npm start` in `Backend/`; start the frontend with
+3. Start the backend with `npm run dev` in `Backend/`; start the frontend with
    `npm run dev` in `Front-end/`.
 4. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 12 characters) before
    `npm run seed` when provisioning the initial administrator.

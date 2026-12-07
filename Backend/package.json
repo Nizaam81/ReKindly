@@ -4,6 +4,7 @@
   "type": "module",
   "main": "server.js",
   "scripts": {
+    "dev": "node --watch server.js",
     "test": "node --test",
     "start": "node server.js",
     "seed": "node scripts/seed.js"

@@ -7,7 +7,8 @@ architecture, KPI definitions, and the production checklist.
 
 Install dependencies with `npm install`, configure `MONGODB_CONNECTION_STRING`
 and a unique `JWT_SECRET` of at least 32 random bytes in `Backend/.env`, then
-run `npm start` from this directory. Generate a secret with
+run `npm run dev` from this directory for watch mode, or `npm start` without
+watch mode. Generate a secret with
 `node -e "console.log(require('node:crypto').randomBytes(64).toString('hex'))"`
 and keep it out of source control. The API listens on port `5000` by default;
 set `PORT` to override it.
