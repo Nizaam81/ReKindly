@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import {
   ArrowDownLeft,
   ArrowRight,
+  Building2,
   CalendarDays,
   Check,
   Clock3,
@@ -11,9 +12,11 @@ import {
   MapPin,
   Package,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Shirt,
   Sparkles,
+  TrendingUp,
   Users,
 } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -617,16 +620,239 @@ function RecipientDashboard({ user }) {
 }
 
 function AdminDashboard({ user }) {
+  const [summary, setSummary] = useState(null);
+  const [beneficiaries, setBeneficiaries] = useState([]);
+  const [donations, setDonations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [workingId, setWorkingId] = useState("");
+  const [reviewTarget, setReviewTarget] = useState(null);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm();
+
+  const loadData = useCallback(async () => {
+    try {
+      const [nextSummary, nextBeneficiaries, nextDonations] = await Promise.all([
+        reuseService.getAdminDashboard(),
+        reuseService.listAdminBeneficiaries(),
+        reuseService.listDonations(),
+      ]);
+      setSummary(nextSummary);
+      setBeneficiaries(nextBeneficiaries);
+      setDonations(nextDonations);
+    } catch (requestError) {
+      setError(requestError.message || "We couldn’t load the admin workspace.");
+      toast.error(requestError.message || "We couldn’t load the admin workspace.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  const refreshData = useCallback(() => {
+    setLoading(true);
+    setError("");
+    loadData();
+  }, [loadData]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(loadData, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadData]);
+
+  const pendingBeneficiaries = useMemo(
+    () => beneficiaries.filter((beneficiary) => beneficiary.verificationStatus === "pending"),
+    [beneficiaries],
+  );
+  const openRejectionForm = useCallback((beneficiary) => {
+    reset();
+    setReviewTarget(beneficiary);
+  }, [reset]);
+  const applyReview = useCallback(async (beneficiary, status, note) => {
+    setWorkingId(beneficiary._id);
+    try {
+      const details = status === "rejected" ? { status, note } : { status };
+      const reviewedBeneficiary = await reuseService.reviewBeneficiary(beneficiary._id, details);
+      setBeneficiaries((current) =>
+        current.map((entry) => entry._id === reviewedBeneficiary._id ? reviewedBeneficiary : entry),
+      );
+      setReviewTarget(null);
+      toast.success(`${beneficiary.name} ${status === "verified" ? "verified" : "rejected"}.`);
+    } catch (requestError) {
+      toast.error(requestError.message || "Could not save this partner review.");
+      setWorkingId("");
+      return;
+    }
+
+    try {
+      setSummary(await reuseService.getAdminDashboard());
+      setError("");
+    } catch (requestError) {
+      setError(requestError.message || "The review was saved, but the report could not refresh.");
+      toast.error("The review was saved, but the dashboard could not refresh.");
+    } finally {
+      setWorkingId("");
+    }
+  }, []);
+
+  const rejectBeneficiary = async ({ note }) => {
+    if (reviewTarget) {
+      await applyReview(reviewTarget, "rejected", note.trim());
+    }
+  };
+
   return (
     <DashboardShell user={user}>
       <main className="dashboard-content">
-        <div className="dashboard-heading"><div><span className="eyebrow">Platform oversight</span><h1>Admin workspace</h1><p>Keep community partners verified and handoffs transparent.</p></div></div>
-        <section className="admin-placeholder panel">
-          <span className="onboarding-panel__icon"><ShieldCheck size={22} /></span>
-          <h2>Verification tools are ready for the next dashboard feature.</h2>
-          <p>The secure verification API is available. The admin review queue and impact reports will be added in the next frontend milestone.</p>
-        </section>
+        <div className="dashboard-heading">
+          <div>
+            <span className="eyebrow">Platform oversight</span>
+            <h1>Admin workspace</h1>
+            <p>Review community partners and keep every handoff transparent.</p>
+          </div>
+          <button className="button button--outline" onClick={refreshData} disabled={loading}>
+            <RefreshCw size={16} /> {loading ? "Refreshing…" : "Refresh"}
+          </button>
+        </div>
+        {loading && !summary ? (
+          <div className="panel page-loader"><span className="spinner"><RefreshCw size={18} /></span>Loading platform reports…</div>
+        ) : error && !summary ? (
+          <section className="panel admin-placeholder">
+            <h2>Admin data is unavailable.</h2>
+            <p>{error}</p>
+            <button className="button button--primary" onClick={refreshData}>Try again</button>
+          </section>
+        ) : summary && (
+          <>
+            {error && <div className="inline-error" role="status">{error}</div>}
+            <section className="admin-stats-grid" aria-label="Platform totals">
+              <StatCard icon={Users} label="Registered donors" value={summary.donorCount} note="Active accounts" tone="blue" />
+              <StatCard icon={Building2} label="Community partners" value={summary.partnerCount} note="Active profiles" tone="sage" />
+              <StatCard icon={ShieldCheck} label="Awaiting verification" value={summary.pendingPartnerCount} note="Needs review" tone="peach" />
+              <StatCard icon={Package} label="Donations distributed" value={summary.distributedDonationCount} note={`of ${summary.donationCount} total`} tone="sage" />
+            </section>
+            <section className="admin-report-grid" aria-label="Impact indicators">
+              <article className="admin-report-card panel">
+                <span className="admin-report-card__icon"><TrendingUp size={18} /></span>
+                <div><span className="eyebrow">Repeat donors</span><strong>{Number(summary.repeatDonorRate).toFixed(1)}%</strong><p>Of donors with at least one non-cancelled donation</p></div>
+              </article>
+              <article className="admin-report-card panel">
+                <span className="admin-report-card__icon"><Clock3 size={18} /></span>
+                <div><span className="eyebrow">Average collection time</span><strong>{summary.averageCollectionTimeHours == null ? "—" : `${summary.averageCollectionTimeHours}h`}</strong><p>From request creation to doorstep collection</p></div>
+              </article>
+              <article className="admin-report-card panel">
+                <span className="admin-report-card__icon"><Check size={18} /></span>
+                <div><span className="eyebrow">Recipient satisfaction</span><strong>Not tracked</strong><p>Ratings are not collected by the current platform.</p></div>
+              </article>
+            </section>
+            <div className="admin-panels-grid">
+              <section className="panel admin-section">
+                <div className="panel-heading">
+                  <div><span className="eyebrow">Partner onboarding</span><h2>Verification queue</h2></div>
+                  <span className="panel-heading__count">{pendingBeneficiaries.length} pending</span>
+                </div>
+                {pendingBeneficiaries.length === 0 ? (
+                  <div className="empty-state">
+                    <span className="empty-state__icon"><ShieldCheck size={22} /></span>
+                    <h3>All caught up.</h3>
+                    <p>New partner applications will appear here for review.</p>
+                  </div>
+                ) : (
+                  <div className="admin-review-list">
+                    {pendingBeneficiaries.map((beneficiary) => (
+                      <article className="admin-review-card" key={beneficiary._id}>
+                        <div className="admin-review-card__header">
+                          <span className="donation-row__icon"><Building2 size={18} /></span>
+                          <div><strong>{beneficiary.name}</strong><span>{formatStatus(beneficiary.type)} · Applied {formatDate(beneficiary.createdAt)}</span></div>
+                          <span className={statusClass(beneficiary.verificationStatus)}>{formatStatus(beneficiary.verificationStatus)}</span>
+                        </div>
+                        <p>{beneficiary.description || "No organization description provided."}</p>
+                        <div className="admin-review-card__contact">
+                          <span>{beneficiary.contactName}</span>
+                          <span>{beneficiary.email}</span>
+                          {beneficiary.registrationNumber && <span>Registration {beneficiary.registrationNumber}</span>}
+                        </div>
+                        <div className="admin-review-card__actions">
+                          <button
+                            className="button button--small button--outline"
+                            onClick={() => openRejectionForm(beneficiary)}
+                            disabled={workingId === beneficiary._id}
+                          >
+                            Reject
+                          </button>
+                          <button
+                            className="button button--small button--primary"
+                            onClick={() => applyReview(beneficiary, "verified")}
+                            disabled={workingId === beneficiary._id}
+                          >
+                            <Check size={15} /> {workingId === beneficiary._id ? "Saving…" : "Verify partner"}
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+              <section className="panel admin-section">
+                <div className="panel-heading">
+                  <div><span className="eyebrow">Latest activity</span><h2>Recent donations</h2></div>
+                  <span className="panel-heading__count">{summary.collectedDonationCount} collected</span>
+                </div>
+                {donations.length === 0 ? (
+                  <div className="empty-state">
+                    <span className="empty-state__icon"><Package size={22} /></span>
+                    <h3>No donations yet.</h3>
+                    <p>New donation activity will appear here.</p>
+                  </div>
+                ) : (
+                  <div className="admin-donation-list">
+                    {donations.slice(0, 6).map((donation) => (
+                      <article className="admin-donation-row" key={donation._id}>
+                        <div className="admin-donation-row__main">
+                          <strong>{donation.items?.map((item) => item.itemType).join(", ") || "Donation"}</strong>
+                          <span>{donation.donor?.fullName || "Donor"} → {donation.beneficiary?.name || "Community partner"}</span>
+                          <small><CalendarDays size={13} /> {formatDate(donation.createdAt)}</small>
+                        </div>
+                        <span className={statusClass(donation.status)}>{formatStatus(donation.status)}</span>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          </>
+        )}
       </main>
+      {reviewTarget && (
+        <Modal
+          title="Reject partner application"
+          description={`Share a clear reason with ${reviewTarget.name} so they know what to update.`}
+          onClose={() => setReviewTarget(null)}
+        >
+          <form className="stacked-form" onSubmit={handleSubmit(rejectBeneficiary)} noValidate>
+            <label className="form-field">
+              <span>Reason for rejection</span>
+              <textarea
+                rows="4"
+                maxLength="1000"
+                {...register("note", {
+                  required: "Add a reason before rejecting this application.",
+                  validate: (value) => Boolean(value.trim()) || "Add a reason before rejecting this application.",
+                })}
+              />
+              <FieldError>{errors.note?.message}</FieldError>
+            </label>
+            <div className="modal-actions">
+              <button className="button button--quiet" type="button" onClick={() => setReviewTarget(null)}>Cancel</button>
+              <button className="button button--primary" disabled={isSubmitting || workingId === reviewTarget._id}>
+                {isSubmitting || workingId === reviewTarget._id ? "Saving…" : "Reject application"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </DashboardShell>
   );
 }

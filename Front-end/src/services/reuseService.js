@@ -5,6 +5,21 @@ export const listBeneficiaries = async () => {
   return response.data.beneficiaries;
 };
 
+export const getAdminDashboard = async () => {
+  const response = await apiRequest("/admin/dashboard");
+  return response.data.summary;
+};
+
+export const listAdminBeneficiaries = async () => {
+  const response = await apiRequest("/admin/beneficiaries");
+  return response.data.beneficiaries;
+};
+
+export const reviewBeneficiary = async (id, details) => {
+  const response = await patchJson(`/beneficiaries/${id}/verification`, details);
+  return response.data.beneficiary;
+};
+
 export const getMyBeneficiary = async () => {
   const response = await apiRequest("/beneficiaries/me");
   return response.data.beneficiary;

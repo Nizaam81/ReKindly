@@ -36,11 +36,18 @@ server and returned without exposing implementation details.
 - `GET /api/v1/beneficiaries` lists verified recipients; recipients onboard at
   `POST /api/v1/beneficiaries/onboarding`
 - Admins verify profiles with `PATCH /api/v1/beneficiaries/:id/verification`
+- Admin-only workspace data is available at `GET /api/v1/admin/dashboard` and
+  `GET /api/v1/admin/beneficiaries`
 - Authenticated users manage pickup locations at `/api/v1/locations`
 - Donors create donations at `POST /api/v1/donations`; users view authorized
   donation history at `GET /api/v1/donations`
 - `GET /api/v1/donations/collections` lists authorized collection requests;
   status transitions use `PATCH /api/v1/donations/collections/:id/status`
+
+The admin dashboard reports registered donors and partners, donation and
+collection totals, repeat-donor rate, and average time from request creation to
+collection. Recipient satisfaction is not reported because the platform does
+not currently collect ratings.
 
 Registration creates donor or recipient accounts only. Passwords are stored as
 scrypt hashes; bearer tokens are random, database-backed sessions with a

@@ -276,6 +276,28 @@
 .admin-placeholder { max-width: 650px; padding: 28px; }
 .admin-placeholder h2 { font-size: 20px; }
 .admin-placeholder p { margin: 0; color: #788b8d; font-size: 12px; line-height: 1.75; }
+.admin-placeholder .button { margin-top: 18px; }
+.admin-stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 15px; }
+.admin-report-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; margin-bottom: 18px; }
+.admin-report-card { display: flex; min-width: 0; align-items: flex-start; gap: 12px; padding: 17px; }
+.admin-report-card__icon { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 10px; color: var(--green); background: var(--green-light); }
+.admin-report-card .eyebrow { font-size: 8px; }
+.admin-report-card strong { display: block; margin-top: 5px; color: var(--ink); font-size: 21px; font-weight: 650; letter-spacing: -.5px; }
+.admin-report-card p { margin: 5px 0 0; color: var(--muted); font-size: 9px; line-height: 1.55; }
+.admin-panels-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(290px, .9fr); align-items: start; gap: 15px; }
+.admin-section { min-width: 0; padding: 19px; }
+.admin-review-list, .admin-donation-list { display: grid; }
+.admin-review-card, .admin-donation-row { padding: 15px 0; border-top: 1px solid #e8eeea; }
+.admin-review-card__header { display: flex; align-items: center; gap: 10px; }
+.admin-review-card__header > div { display: grid; min-width: 0; flex: 1; gap: 4px; }
+.admin-review-card__header strong, .admin-donation-row__main strong { overflow: hidden; color: #29494c; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.admin-review-card__header > div > span, .admin-donation-row__main > span { color: #788b8d; font-size: 9px; }
+.admin-review-card > p { margin: 12px 0 9px; color: #657b7d; font-size: 10px; line-height: 1.65; }
+.admin-review-card__contact { display: flex; flex-wrap: wrap; gap: 6px 13px; color: #75888a; font-size: 9px; }
+.admin-review-card__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 13px; }
+.admin-donation-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.admin-donation-row__main { display: grid; min-width: 0; gap: 5px; }
+.admin-donation-row__main small { display: flex; align-items: center; gap: 4px; color: #89999a; font-size: 9px; }
 
 @media (max-width: 980px) {
   .hero { min-height: 495px; grid-template-columns: 1fr .83fr; }
@@ -286,6 +308,8 @@
   .dashboard-content { padding-inline: 25px; }
   .dashboard-topbar { padding-inline: 25px; }
   .dashboard-columns { grid-template-columns: 1fr; }
+  .admin-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-panels-grid { grid-template-columns: 1fr; }
   .dashboard-side { grid-template-columns: 1fr 1fr; }
   .auth-page { grid-template-columns: minmax(0, 1fr) minmax(320px, .8fr); }
   .auth-page__left { padding-inline: 42px; }
@@ -343,6 +367,14 @@
   .dashboard-heading > .button { min-height: 38px; flex-shrink: 0; padding-inline: 10px; font-size: 10px; }
   .dashboard-heading > .button svg { width: 15px; }
   .stats-grid { grid-template-columns: 1fr; gap: 8px; }
+  .admin-stats-grid { gap: 8px; }
+  .admin-report-grid { grid-template-columns: 1fr; gap: 8px; }
+  .admin-report-card { padding: 14px; }
+  .admin-section { padding: 15px 13px; }
+  .admin-review-card__header { flex-wrap: wrap; }
+  .admin-review-card__header > span:last-child { margin-left: 45px; }
+  .admin-review-card__actions { flex-wrap: wrap; }
+  .admin-donation-row { align-items: flex-start; flex-direction: column; }
   .stat-card { min-height: 94px; }
   .dashboard-side { grid-template-columns: 1fr; }
   .donation-panel { padding: 15px 13px 8px; }
