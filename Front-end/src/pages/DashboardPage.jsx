@@ -981,6 +981,8 @@ function RecipientDashboard({ user }) {
   const [complaintTarget, setComplaintTarget] = useState(null);
   const [declineTarget, setDeclineTarget] = useState(null);
   const [editingBeneficiary, setEditingBeneficiary] = useState(false);
+  const [requestSearch, setRequestSearch] = useState("");
+  const [requestStatusFilter, setRequestStatusFilter] = useState("all");
 
   const loadData = useCallback(async () => {
     try {
@@ -1014,6 +1016,28 @@ function RecipientDashboard({ user }) {
     const timer = window.setTimeout(loadData, 0);
     return () => window.clearTimeout(timer);
   }, [loadData]);
+
+  const visibleRequests = useMemo(() => {
+    const search = requestSearch.trim().toLowerCase();
+    return requests.filter((request) => {
+      const status = request.status;
+      const matchesStatus =
+        requestStatusFilter === "all" ||
+        (requestStatusFilter === "needs_response" && status === "requested") ||
+        (requestStatusFilter === "in_progress" &&
+          ["accepted", "scheduled", "collected", "received"].includes(status)) ||
+        status === requestStatusFilter;
+      const searchableText = [
+        request.donor?.fullName,
+        status,
+        ...(request.donation?.items || []).map((item) => item.itemType),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return matchesStatus && (!search || searchableText.includes(search));
+    });
+  }, [requestSearch, requestStatusFilter, requests]);
 
   const advanceRequest = async (request, status, schedule = {}) => {
     setWorkingId(request._id);
@@ -1092,12 +1116,54 @@ function RecipientDashboard({ user }) {
               <ShieldCheck size={21} />
             </section>
             <section className="panel requests-panel">
-              <div className="panel-heading"><div><span className="eyebrow">Doorstep handoffs</span><h2>Collection requests</h2></div><span className="panel-heading__count">{requests.length} total</span></div>
+              <div className="panel-heading"><div><span className="eyebrow">Doorstep handoffs</span><h2>Collection requests</h2></div><span className="panel-heading__count">{visibleRequests.length} of {requests.length} shown</span></div>
               {requests.length === 0 ? (
                 <div className="empty-state"><span className="empty-state__icon"><Package size={22} /></span><h3>No requests just yet.</h3><p>Verified partner profiles can receive new donations from nearby donors.</p></div>
               ) : (
-                <div className="request-list">
-                  {requests.map((request) => {
+                <>
+                  <div className="request-history-toolbar">
+                    <label className="request-history-search">
+                      <span className="sr-only">Search requests by donor or item</span>
+                      <Search size={16} aria-hidden="true" />
+                      <input
+                        type="search"
+                        value={requestSearch}
+                        onChange={(event) => setRequestSearch(event.target.value)}
+                        placeholder="Search donors or items"
+                      />
+                    </label>
+                    <label className="request-history-filter">
+                      <span className="sr-only">Filter requests by status</span>
+                      <select
+                        value={requestStatusFilter}
+                        onChange={(event) => setRequestStatusFilter(event.target.value)}
+                      >
+                        <option value="all">All requests</option>
+                        <option value="needs_response">Needs response</option>
+                        <option value="in_progress">In progress</option>
+                        <option value="completed">Completed</option>
+                        <option value="cancelled">Cancelled</option>
+                        <option value="declined">Declined</option>
+                      </select>
+                    </label>
+                  </div>
+                  {visibleRequests.length === 0 ? (
+                    <div className="donation-history-empty">
+                      <p>No requests match these filters.</p>
+                      <button
+                        className="text-button"
+                        type="button"
+                        onClick={() => {
+                          setRequestSearch("");
+                          setRequestStatusFilter("all");
+                        }}
+                      >
+                        Clear filters
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="request-list">
+                  {visibleRequests.map((request) => {
                     const nextStatus = {
                       requested: "accepted",
                       accepted: "scheduled",
@@ -1155,6 +1221,8 @@ function RecipientDashboard({ user }) {
                     );
                   })}
                 </div>
+                  )}
+                </>
               )}
             </section>
             <ComplaintHistory complaints={complaints} loading={loading} onRefresh={refreshData} />
