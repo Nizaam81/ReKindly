@@ -12,17 +12,20 @@ import {
   LogOut,
   MapPin,
   Package,
+  Pencil,
   Plus,
   RefreshCw,
   ShieldCheck,
   Shirt,
   Sparkles,
   TrendingUp,
+  Trash2,
   Users,
 } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
 import Brand from "../components/Brand.jsx";
+import BeneficiaryProfileForm from "../components/BeneficiaryProfileForm.jsx";
 import CategoryManager from "../components/CategoryManager.jsx";
 import ComplaintHistory from "../components/ComplaintHistory.jsx";
 import ComplaintQueue from "../components/ComplaintQueue.jsx";
@@ -30,6 +33,7 @@ import IssueReportForm from "../components/IssueReportForm.jsx";
 import Modal from "../components/Modal.jsx";
 import NotificationCenter from "../components/NotificationCenter.jsx";
 import PageLoader from "../components/PageLoader.jsx";
+import ProfileForm from "../components/ProfileForm.jsx";
 import { signOut } from "../app/authSlice.js";
 import * as reuseService from "../services/reuseService.js";
 import { donationRules } from "../validations/authRules.js";
@@ -49,6 +53,7 @@ const StatCard = memo(function StatCard({ icon: Icon, label, value, note, tone }
 
 function DashboardShell({ user, children }) {
   const dispatch = useDispatch();
+  const [editingProfile, setEditingProfile] = useState(false);
 
   const handleSignOut = async () => {
     try {
@@ -88,12 +93,14 @@ function DashboardShell({ user, children }) {
             <div className="dashboard-topbar__user">
               <div className="user-avatar">{getInitials(user.fullName)}</div>
               <span>{user.fullName}</span>
+              <button className="icon-button" aria-label="Edit profile" onClick={() => setEditingProfile(true)}><Pencil size={16} /></button>
               <button className="icon-button" aria-label="Sign out" onClick={handleSignOut}><LogOut size={17} /></button>
             </div>
           </div>
         </header>
         {children}
       </div>
+      {editingProfile && <ProfileForm user={user} onCancel={() => setEditingProfile(false)} />}
     </div>
   );
 }
@@ -118,15 +125,15 @@ function AddressForm({ onSaved, onCancel }) {
   return (
     <Modal title="Add a pickup address" description="Choose where a community partner can collect your items." onClose={onCancel}>
       <form className="stacked-form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <label className="form-field"><span>Address label</span><input placeholder="Home, office…" {...register("label", { required: "Add a short label" })} /><FieldError>{errors.label?.message}</FieldError></label>
-        <label className="form-field"><span>Address line 1</span><input autoComplete="address-line1" {...register("addressLine1", { required: "Address is required" })} /><FieldError>{errors.addressLine1?.message}</FieldError></label>
-        <label className="form-field"><span>Address line 2 <small>Optional</small></span><input autoComplete="address-line2" {...register("addressLine2")} /></label>
+        <label className="form-field"><span>Address label</span><input maxLength="60" placeholder="Home, office…" {...register("label", requiredText("Add a short label"))} /><FieldError>{errors.label?.message}</FieldError></label>
+        <label className="form-field"><span>Address line 1</span><input maxLength="200" autoComplete="address-line1" {...register("addressLine1", requiredText("Address is required"))} /><FieldError>{errors.addressLine1?.message}</FieldError></label>
+        <label className="form-field"><span>Address line 2 <small>Optional</small></span><input maxLength="200" autoComplete="address-line2" {...register("addressLine2")} /></label>
         <div className="form-grid form-grid--three">
-          <label className="form-field"><span>City</span><input autoComplete="address-level2" {...register("city", { required: "City is required" })} /><FieldError>{errors.city?.message}</FieldError></label>
-          <label className="form-field"><span>State / region</span><input autoComplete="address-level1" {...register("state", { required: "State is required" })} /><FieldError>{errors.state?.message}</FieldError></label>
-          <label className="form-field"><span>Postal code</span><input autoComplete="postal-code" {...register("postalCode", { required: "Postal code is required" })} /><FieldError>{errors.postalCode?.message}</FieldError></label>
+          <label className="form-field"><span>City</span><input maxLength="100" autoComplete="address-level2" {...register("city", requiredText("City is required"))} /><FieldError>{errors.city?.message}</FieldError></label>
+          <label className="form-field"><span>State / region</span><input maxLength="100" autoComplete="address-level1" {...register("state", requiredText("State is required"))} /><FieldError>{errors.state?.message}</FieldError></label>
+          <label className="form-field"><span>Postal code</span><input maxLength="20" autoComplete="postal-code" {...register("postalCode", requiredText("Postal code is required"))} /><FieldError>{errors.postalCode?.message}</FieldError></label>
         </div>
-        <label className="form-field"><span>Country</span><input autoComplete="country-name" {...register("country", { required: "Country is required" })} /><FieldError>{errors.country?.message}</FieldError></label>
+        <label className="form-field"><span>Country</span><input maxLength="100" autoComplete="country-name" {...register("country", requiredText("Country is required"))} /><FieldError>{errors.country?.message}</FieldError></label>
         <label className="checkbox-field"><input type="checkbox" {...register("isDefault")} /><span>Make this my default pickup address</span></label>
         <div className="modal-actions">
           <button className="button button--quiet" type="button" onClick={onCancel}>Cancel</button>
@@ -140,6 +147,11 @@ function AddressForm({ onSaved, onCancel }) {
 function FieldError({ children }) {
   return children ? <span className="field-error">{children}</span> : null;
 }
+
+const requiredText = (message) => ({
+  required: message,
+  validate: (value) => Boolean(value.trim()) || message,
+});
 
 function DonationForm({ beneficiaries, locations, categories, categoriesLoading, onCreated, onCancel }) {
   const {
@@ -299,6 +311,8 @@ function DonorDashboard({ user }) {
   const [error, setError] = useState("");
   const [showDonationForm, setShowDonationForm] = useState(false);
   const [showAddressForm, setShowAddressForm] = useState(false);
+  const [locationToDelete, setLocationToDelete] = useState(null);
+  const [workingLocationId, setWorkingLocationId] = useState("");
   const [complaintTarget, setComplaintTarget] = useState(null);
 
   const loadData = useCallback(async () => {
@@ -342,6 +356,36 @@ function DonorDashboard({ user }) {
     [requests],
   );
   const openComplaintForm = useCallback((donation) => setComplaintTarget(donation), []);
+  const makeDefaultAddress = useCallback(async (location) => {
+    setWorkingLocationId(location._id);
+    try {
+      const savedLocation = await reuseService.setDefaultLocation(location._id);
+      if (!savedLocation?.isDefault) {
+        throw new Error("The server did not confirm the default address change.");
+      }
+      toast.success(`${location.label} is now your default pickup address.`);
+      await refreshData();
+    } catch (requestError) {
+      toast.error(requestError.message || "Could not update your default address.");
+    } finally {
+      setWorkingLocationId("");
+    }
+  }, [refreshData]);
+
+  const deleteSelectedAddress = useCallback(async () => {
+    if (!locationToDelete) return;
+    setWorkingLocationId(locationToDelete._id);
+    try {
+      await reuseService.deleteLocation(locationToDelete._id);
+      toast.success("Pickup address deleted.");
+      setLocationToDelete(null);
+      await refreshData();
+    } catch (requestError) {
+      toast.error(requestError.message || "Could not delete this address.");
+    } finally {
+      setWorkingLocationId("");
+    }
+  }, [locationToDelete, refreshData]);
   const stats = useMemo(() => {
     const itemCount = donations.reduce(
       (total, donation) => total + (donation.items || []).reduce((sum, item) => sum + item.quantity, 0),
@@ -415,11 +459,32 @@ function DonorDashboard({ user }) {
               </div>
               {locations.length === 0 ? (
                 <p className="address-empty">Add an address to make doorstep pickup easy to schedule.</p>
-              ) : locations.slice(0, 2).map((location) => (
+              ) : locations.map((location) => (
                 <div className="address-item" key={location._id}>
                   <MapPin size={16} />
-                  <div><strong>{location.label}</strong><span>{location.city}, {location.state}</span></div>
-                  {location.isDefault && <span className="address-default">Default</span>}
+                  <div className="address-item__details"><strong>{location.label}</strong><span>{location.addressLine1}, {location.city}, {location.state}</span></div>
+                  <div className="address-item__actions">
+                    {location.isDefault ? (
+                      <span className="address-default">Default</span>
+                    ) : (
+                      <button
+                        className="text-button address-action"
+                        onClick={() => makeDefaultAddress(location)}
+                        disabled={workingLocationId === location._id}
+                      >
+                        Make default
+                      </button>
+                    )}
+                    <button
+                      className="icon-button address-delete"
+                      aria-label={`Delete ${location.label} address`}
+                      title="Delete address"
+                      onClick={() => setLocationToDelete(location)}
+                      disabled={workingLocationId === location._id}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
                 </div>
               ))}
               <button className="text-button address-add" onClick={() => setShowAddressForm(true)}>
@@ -451,6 +516,20 @@ function DonorDashboard({ user }) {
             refreshData();
           }}
         />
+      )}
+      {locationToDelete && (
+        <Modal
+          title="Delete this pickup address?"
+          description="Addresses referenced by donation history cannot be deleted. This action cannot be undone."
+          onClose={() => setLocationToDelete(null)}
+        >
+          <div className="modal-actions">
+            <button className="button button--quiet" onClick={() => setLocationToDelete(null)} disabled={workingLocationId === locationToDelete._id}>Keep address</button>
+            <button className="button button--primary" onClick={deleteSelectedAddress} disabled={workingLocationId === locationToDelete._id}>
+              {workingLocationId === locationToDelete._id ? "Deleting…" : "Delete address"}
+            </button>
+          </div>
+        </Modal>
       )}
       {complaintTarget && (
         <IssueReportForm
@@ -490,17 +569,17 @@ function BeneficiaryOnboarding({ onCreated }) {
       <h2>Tell us about your organization.</h2>
       <p>Share your details to begin verification. You’ll be able to receive donation requests once approved.</p>
       <form className="onboarding-form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <label className="form-field"><span>Organization or beneficiary name</span><input {...register("name", { required: "Enter a name" })} /><FieldError>{errors.name?.message}</FieldError></label>
+        <label className="form-field"><span>Organization or beneficiary name</span><input maxLength="150" {...register("name", requiredText("Enter a name"))} /><FieldError>{errors.name?.message}</FieldError></label>
         <div className="form-grid">
           <label className="form-field"><span>Organization type</span><select {...register("type", { required: true })}><option value="ngo">NGO</option><option value="orphanage">Orphanage</option><option value="individual">Individual beneficiary</option></select></label>
-          <label className="form-field"><span>Registration number <small>Optional</small></span><input {...register("registrationNumber")} /></label>
+          <label className="form-field"><span>Registration number <small>Optional</small></span><input maxLength="100" {...register("registrationNumber")} /></label>
         </div>
         <div className="form-grid">
-          <label className="form-field"><span>Contact person</span><input {...register("contactName", { required: "Enter a contact name" })} /><FieldError>{errors.contactName?.message}</FieldError></label>
-          <label className="form-field"><span>Contact phone</span><input {...register("phone", { required: "Enter a contact phone" })} /><FieldError>{errors.phone?.message}</FieldError></label>
+          <label className="form-field"><span>Contact person</span><input maxLength="100" {...register("contactName", requiredText("Enter a contact name"))} /><FieldError>{errors.contactName?.message}</FieldError></label>
+          <label className="form-field"><span>Contact phone</span><input maxLength="30" {...register("phone", requiredText("Enter a contact phone"))} /><FieldError>{errors.phone?.message}</FieldError></label>
         </div>
-        <label className="form-field"><span>Organization email</span><input type="email" {...register("email", { required: "Enter an email", pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: "Enter a valid email" } })} /><FieldError>{errors.email?.message}</FieldError></label>
-        <label className="form-field"><span>About your work <small>Optional</small></span><textarea rows="3" {...register("description")} /></label>
+        <label className="form-field"><span>Organization email</span><input type="email" maxLength="254" {...register("email", { required: "Enter an email", pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: "Enter a valid email" } })} /><FieldError>{errors.email?.message}</FieldError></label>
+        <label className="form-field"><span>About your work <small>Optional</small></span><textarea rows="3" maxLength="2000" {...register("description")} /></label>
         <button className="button button--primary" disabled={isSubmitting}>{isSubmitting ? "Submitting…" : "Submit for verification"}</button>
       </form>
     </section>
@@ -556,6 +635,7 @@ function RecipientDashboard({ user }) {
   const [workingId, setWorkingId] = useState(null);
   const [error, setError] = useState("");
   const [complaintTarget, setComplaintTarget] = useState(null);
+  const [editingBeneficiary, setEditingBeneficiary] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -614,6 +694,11 @@ function RecipientDashboard({ user }) {
       <main className="dashboard-content">
         <div className="dashboard-heading">
           <div><span className="eyebrow">Your partner space</span><h1>Welcome, {user.fullName.split(" ")[0]}.</h1><p>Keep donation handoffs clear and community-centered.</p></div>
+          {beneficiary && (
+            <button className="button button--outline" onClick={() => setEditingBeneficiary(true)}>
+              <Pencil size={16} /> Edit partner profile
+            </button>
+          )}
         </div>
         {error && <div className="inline-error"><p>{error}</p><button className="text-button" onClick={refreshData}>Try again</button></div>}
         {!error && !beneficiary && <BeneficiaryOnboarding onCreated={refreshData} />}
@@ -693,6 +778,16 @@ function RecipientDashboard({ user }) {
           onCreated={() => {
             setComplaintTarget(null);
             refreshData();
+          }}
+        />
+      )}
+      {editingBeneficiary && beneficiary && (
+        <BeneficiaryProfileForm
+          beneficiary={beneficiary}
+          onCancel={() => setEditingBeneficiary(false)}
+          onSaved={(updatedBeneficiary) => {
+            setBeneficiary(updatedBeneficiary);
+            setEditingBeneficiary(false);
           }}
         />
       )}

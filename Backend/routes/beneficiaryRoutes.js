@@ -4,6 +4,7 @@ import {
   listVerifiedBeneficiaries,
   onboardBeneficiary,
   reviewBeneficiary,
+  updateMyBeneficiary,
 } from "../controllers/beneficiaryController.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import validate from "../middleware/validate.js";
@@ -14,6 +15,13 @@ const router = Router();
 
 router.get("/", listVerifiedBeneficiaries);
 router.get("/me", requireAuth, requireRole("recipient"), getMyBeneficiary);
+router.patch(
+  "/me",
+  requireAuth,
+  requireRole("recipient"),
+  validate(validateBeneficiary),
+  updateMyBeneficiary,
+);
 router.post(
   "/onboarding",
   requireAuth,

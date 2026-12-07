@@ -32,9 +32,13 @@ server and returned without exposing implementation details.
 ## Initial API
 
 - `POST /api/v1/auth/register` and `POST /api/v1/auth/login`
-- `GET /api/v1/auth/me` and `POST /api/v1/auth/logout`
+- `GET /api/v1/auth/me`, `PATCH /api/v1/auth/profile`, and
+  `POST /api/v1/auth/logout`; profile updates support name and phone while
+  sign-in email remains unchanged
 - `GET /api/v1/beneficiaries` lists verified recipients; recipients onboard at
-  `POST /api/v1/beneficiaries/onboarding`
+  `POST /api/v1/beneficiaries/onboarding` and edit their details at
+  `PATCH /api/v1/beneficiaries/me`; profile changes return the partner to
+  pending verification
 - Admins verify profiles with `PATCH /api/v1/beneficiaries/:id/verification`
 - Admin-only workspace data is available at `GET /api/v1/admin/dashboard` and
   `GET /api/v1/admin/beneficiaries`
@@ -43,7 +47,9 @@ server and returned without exposing implementation details.
   with `GET`, `POST`, and `PATCH /:id`. Categories are deactivated rather than
   deleted so past donation records remain intact. Run `npm run seed` to add the
   initial Clothing and Household categories without overwriting later edits.
-- Authenticated users manage pickup locations at `/api/v1/locations`
+- Authenticated users manage pickup locations at `/api/v1/locations`, mark a
+  location as their default with `PATCH /:id/default`, and delete locations
+  that are not referenced in donation history with `DELETE /:id`
 - Donors create donations at `POST /api/v1/donations`; users view authorized
   donation history at `GET /api/v1/donations`
 - `GET /api/v1/donations/collections` lists authorized collection requests;

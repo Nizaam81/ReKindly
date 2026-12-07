@@ -61,6 +61,82 @@ export const getMyBeneficiary = async (req, res) => {
   res.json({ success: true, data: { beneficiary } });
 };
 
+export const updateMyBeneficiary = async (req, res) => {
+  const beneficiary = await Beneficiary.findOne({ user: req.user._id });
+  if (!beneficiary) {
+    throw httpError(404, "Beneficiary profile not found");
+  }
+
+  const profileFields = [
+    "name",
+    "type",
+    "registrationNumber",
+    "contactName",
+    "email",
+    "phone",
+    "description",
+  ];
+  const updates = {
+    name: req.body.name.trim(),
+    type: req.body.type,
+    registrationNumber: req.body.registrationNumber?.trim() || undefined,
+    contactName: req.body.contactName.trim(),
+    email: req.body.email.trim().toLowerCase(),
+    phone: req.body.phone.trim(),
+    description: req.body.description?.trim() || undefined,
+  };
+  const hasChanges = profileFields.some(
+    (field) => (beneficiary[field] || "") !== (updates[field] || ""),
+  );
+  if (!hasChanges) {
+    return res.json({
+      success: true,
+      data: { beneficiary, resubmittedForReview: false },
+    });
+  }
+
+  const admins = await User.find({ role: "admin", isActive: true }).select("_id");
+  const previousState = Object.fromEntries([
+    ...profileFields.map((field) => [field, beneficiary[field]]),
+    ["verificationStatus", beneficiary.verificationStatus],
+    ["verificationNote", beneficiary.verificationNote],
+  ]);
+  Object.assign(beneficiary, updates, {
+    verificationStatus: "pending",
+    verificationNote: "",
+  });
+  await beneficiary.save();
+
+  try {
+    await createNotificationBatch(
+      admins.map((admin) => ({
+        recipient: admin._id,
+        type: "partner_application",
+        title: "Updated partner profile",
+        message: `${beneficiary.name} resubmitted an updated profile for verification.`,
+        resourceType: "beneficiary",
+        resourceId: beneficiary._id,
+      })),
+    );
+  } catch (error) {
+    Object.assign(beneficiary, previousState);
+    try {
+      await beneficiary.save();
+    } catch (rollbackError) {
+      throw new AggregateError(
+        [error, rollbackError],
+        "Partner profile update failed and could not be rolled back",
+      );
+    }
+    throw error;
+  }
+
+  res.json({
+    success: true,
+    data: { beneficiary, resubmittedForReview: true },
+  });
+};
+
 export const reviewBeneficiary = async (req, res) => {
   const { status, note } = req.body;
   if (!["verified", "rejected"].includes(status)) {

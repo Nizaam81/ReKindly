@@ -62,6 +62,8 @@ test("validates account input and protects authenticated endpoints", async () =>
     "/api/v1/admin/categories",
     "/api/v1/admin/complaints",
     "/api/v1/complaints",
+    "/api/v1/beneficiaries/me",
+    "/api/v1/locations/507f1f77bcf86cd799439011/default",
     "/api/v1/notifications",
     "/api/v1/notifications/read-all",
     "/api/v1/notifications/507f1f77bcf86cd799439011/read",
@@ -73,4 +75,11 @@ test("validates account input and protects authenticated endpoints", async () =>
       message: "Authentication required",
     });
   }
+
+  const unauthenticatedProfileUpdate = await fetch(`${baseUrl}/api/v1/auth/profile`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ fullName: "Sample User" }),
+  });
+  assert.equal(unauthenticatedProfileUpdate.status, 401);
 });

@@ -5,6 +5,11 @@ export const listBeneficiaries = async () => {
   return response.data.beneficiaries;
 };
 
+export const updateMyProfile = async (details) => {
+  const response = await patchJson("/auth/profile", details);
+  return response.data.user;
+};
+
 export const listCategories = async () => {
   const response = await apiRequest("/categories");
   return response.data.categories;
@@ -85,6 +90,11 @@ export const onboardBeneficiary = async (details) => {
   return response.data.beneficiary;
 };
 
+export const updateMyBeneficiary = async (details) => {
+  const response = await patchJson("/beneficiaries/me", details);
+  return response.data;
+};
+
 export const listLocations = async () => {
   const response = await apiRequest("/locations");
   return response.data.locations;
@@ -93,6 +103,16 @@ export const listLocations = async () => {
 export const createLocation = async (details) => {
   const response = await postJson("/locations", details);
   return response.data.location;
+};
+
+export const setDefaultLocation = async (id) => {
+  const response = await patchJson(`/locations/${id}/default`, {});
+  return response.data.location;
+};
+
+export const deleteLocation = async (id) => {
+  const response = await apiRequest(`/locations/${id}`, { method: "DELETE" });
+  return response;
 };
 
 export const listDonations = async () => {

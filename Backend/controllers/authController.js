@@ -73,6 +73,15 @@ export const getCurrentUser = (req, res) => {
   res.json({ success: true, data: { user: publicUser(req.user) } });
 };
 
+export const updateMyProfile = async (req, res) => {
+  req.user.fullName = req.body.fullName.trim();
+  if (req.body.phone !== undefined) {
+    req.user.phone = req.body.phone.trim();
+  }
+  await req.user.save();
+  res.json({ success: true, data: { user: publicUser(req.user) } });
+};
+
 export const logout = async (req, res) => {
   await AuthSession.deleteOne({ _id: req.authSession._id });
   res.json({ success: true, message: "Signed out successfully" });

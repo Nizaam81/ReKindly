@@ -72,7 +72,11 @@ const initialState = {
 const authSlice = createSlice({
   name: "auth",
   initialState,
-  reducers: {},
+  reducers: {
+    profileUpdated(state, action) {
+      state.user = action.payload;
+    },
+  },
   extraReducers(builder) {
     builder
       .addCase(loginUser.pending, (state) => {
@@ -127,4 +131,5 @@ const authSlice = createSlice({
   },
 });
 
+export const { profileUpdated } = authSlice.actions;
 export default authSlice.reducer;

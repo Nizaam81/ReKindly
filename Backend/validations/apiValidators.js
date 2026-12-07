@@ -29,6 +29,9 @@ const addStringError = (errors, body, field, label) => {
 export const validateRegistration = (body) => {
   const errors = [];
   addStringError(errors, body, "fullName", "Full name");
+  if (typeof body.fullName === "string" && body.fullName.length > 100) {
+    errors.push("Full name must be at most 100 characters");
+  }
   if (!emailPattern.test(body.email || "")) {
     errors.push("A valid email is required");
   }
@@ -58,28 +61,83 @@ export const validateLogin = (body) => {
 export const validateBeneficiary = (body) => {
   const errors = [];
   addStringError(errors, body, "name", "Organization or beneficiary name");
+  if (typeof body.name === "string" && body.name.length > 150) {
+    errors.push("Organization or beneficiary name must be at most 150 characters");
+  }
   if (!["ngo", "orphanage", "individual"].includes(body.type)) {
     errors.push("Type must be ngo, orphanage, or individual");
   }
   addStringError(errors, body, "contactName", "Contact name");
+  if (typeof body.contactName === "string" && body.contactName.length > 100) {
+    errors.push("Contact name must be at most 100 characters");
+  }
   if (!emailPattern.test(body.email || "")) {
     errors.push("A valid contact email is required");
+  } else if (body.email.length > 254) {
+    errors.push("Contact email must be at most 254 characters");
   }
   addStringError(errors, body, "phone", "Contact phone");
+  if (typeof body.phone === "string" && body.phone.length > 30) {
+    errors.push("Contact phone must be at most 30 characters");
+  }
+  if (
+    body.registrationNumber !== undefined &&
+    (typeof body.registrationNumber !== "string" || body.registrationNumber.length > 100)
+  ) {
+    errors.push("Registration number must be a string up to 100 characters");
+  }
+  if (
+    body.description !== undefined &&
+    (typeof body.description !== "string" || body.description.length > 2000)
+  ) {
+    errors.push("Description must be a string up to 2000 characters");
+  }
+  return errors;
+};
+
+export const validateProfileUpdate = (body) => {
+  const errors = [];
+  const allowedFields = ["fullName", "phone"];
+  for (const field of Object.keys(body)) {
+    if (!allowedFields.includes(field)) {
+      errors.push(`${field} cannot be updated`);
+    }
+  }
+  addStringError(errors, body, "fullName", "Full name");
+  if (typeof body.fullName === "string" && body.fullName.length > 100) {
+    errors.push("Full name must be at most 100 characters");
+  }
+  if (body.phone !== undefined) {
+    if (typeof body.phone !== "string") {
+      errors.push("Phone must be a string");
+    } else if (body.phone.length > 30) {
+      errors.push("Phone must be at most 30 characters");
+    }
+  }
   return errors;
 };
 
 export const validateLocation = (body) => {
   const errors = [];
-  for (const [field, label] of [
-    ["label", "Location label"],
-    ["addressLine1", "Address line 1"],
-    ["city", "City"],
-    ["state", "State"],
-    ["postalCode", "Postal code"],
-    ["country", "Country"],
+  for (const [field, label, maxLength] of [
+    ["label", "Location label", 60],
+    ["addressLine1", "Address line 1", 200],
+    ["city", "City", 100],
+    ["state", "State", 100],
+    ["postalCode", "Postal code", 20],
+    ["country", "Country", 100],
   ]) {
     addStringError(errors, body, field, label);
+    if (typeof body[field] === "string" && body[field].length > maxLength) {
+      errors.push(`${label} must be at most ${maxLength} characters`);
+    }
+  }
+
+  if (
+    body.addressLine2 !== undefined &&
+    (typeof body.addressLine2 !== "string" || body.addressLine2.length > 200)
+  ) {
+    errors.push("Address line 2 must be a string up to 200 characters");
   }
 
   if (body.coordinates !== undefined) {

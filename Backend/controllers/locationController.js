@@ -26,6 +26,45 @@ export const listLocations = async (req, res) => {
   res.json({ success: true, data: { locations } });
 };
 
+export const setDefaultLocation = async (req, res) => {
+  const location = await Location.findOne({
+    _id: req.params.id,
+    owner: req.user._id,
+  });
+  if (!location) {
+    throw httpError(404, "Location not found");
+  }
+
+  const previousDefault = await Location.findOne({
+    owner: req.user._id,
+    isDefault: true,
+  }).select("_id");
+  await Location.updateMany(
+    { owner: req.user._id },
+    { $set: { isDefault: false } },
+  );
+  location.isDefault = true;
+  try {
+    await location.save();
+  } catch (error) {
+    if (previousDefault) {
+      try {
+        await Location.updateOne(
+          { _id: previousDefault._id, owner: req.user._id },
+          { $set: { isDefault: true } },
+        );
+      } catch (rollbackError) {
+        throw new AggregateError(
+          [error, rollbackError],
+          "Default address update failed and could not be rolled back",
+        );
+      }
+    }
+    throw error;
+  }
+  res.json({ success: true, data: { location } });
+};
+
 export const deleteLocation = async (req, res) => {
   const location = await Location.findOne({
     _id: req.params.id,
