@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   getMyBeneficiary,
+  getBeneficiaryReviews,
   listVerifiedBeneficiaries,
   onboardBeneficiary,
   reviewBeneficiary,
@@ -14,6 +15,7 @@ import { validateBeneficiary } from "../validations/apiValidators.js";
 const router = Router();
 
 router.get("/", listVerifiedBeneficiaries);
+router.get("/:id/reviews", validateObjectId("id"), getBeneficiaryReviews);
 router.get("/me", requireAuth, requireRole("recipient"), getMyBeneficiary);
 router.patch(
   "/me",

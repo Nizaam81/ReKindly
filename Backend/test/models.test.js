@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import Category from "../models/Category.js";
 import Complaint from "../models/Complaint.js";
+import Donation from "../models/Donation.js";
 import Item from "../models/Item.js";
 import Notification from "../models/Notification.js";
 import User from "../models/User.js";
@@ -49,6 +50,25 @@ test("category model requires a stable key and unique item types", async () => {
   await assert.rejects(category.validate(), (error) => {
     assert.equal(error.name, "ValidationError");
     assert.ok(error.errors.itemTypes);
+    return true;
+  });
+});
+
+test("donation reviews enforce whole-star ratings and bounded comments", async () => {
+  const donation = new Donation({
+    donor: "507f1f77bcf86cd799439011",
+    beneficiary: "507f1f77bcf86cd799439012",
+    location: "507f1f77bcf86cd799439013",
+    review: { rating: 5, comment: "The handoff was smooth." },
+  });
+  await donation.validate();
+  assert.equal(donation.review.rating, 5);
+  assert.ok(donation.review.createdAt instanceof Date);
+
+  donation.review.rating = 4.5;
+  await assert.rejects(donation.validate(), (error) => {
+    assert.equal(error.name, "ValidationError");
+    assert.ok(error.errors["review.rating"]);
     return true;
   });
 });

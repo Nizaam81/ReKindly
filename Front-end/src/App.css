@@ -127,6 +127,24 @@
 .form-field input::placeholder, .form-field textarea::placeholder { color: #9ba9a9; }
 .form-field input:focus, .form-field select:focus, .form-field textarea:focus { border-color: #5aa89b; box-shadow: 0 0 0 3px rgba(20, 120, 110, .1); }
 .field-error { color: #b34d47; font-size: 10px; font-weight: 500; }
+.rating-field { display: grid; gap: 7px; margin: 0; padding: 0; border: 0; color: #465d60; font-size: 11px; font-weight: 650; }
+.rating-field legend { margin-bottom: 5px; }
+.rating-field__stars { display: flex; gap: 7px; }
+.rating-star-button { display: grid; width: 38px; height: 38px; place-items: center; padding: 0; border: 0; border-radius: 9px; color: #c28b35; background: #f7f1e4; }
+.rating-star-button:hover, .rating-star-button[aria-pressed="true"] { color: #a76e1d; background: #f1e7d2; }
+.partner-review-access { display: grid; justify-items: start; gap: 8px; }
+.partner-reviews-panel { width: 100%; padding: 12px; border: 1px solid #e5eae7; border-radius: 10px; background: #fbfcfa; }
+.partner-reviews-panel__heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.partner-reviews-panel__heading > div { display: grid; gap: 4px; }
+.partner-reviews-panel__heading strong { color: #315256; font-size: 10px; }
+.partner-reviews-panel__heading > div > span, .partner-reviews-panel__message { color: #788b8d; font-size: 9px; }
+.partner-review-stars { display: inline-flex; align-items: center; gap: 2px; color: #c28b35; }
+.partner-reviews-panel__message { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; }
+.partner-reviews-list { display: grid; max-height: 210px; overflow-y: auto; margin-top: 8px; }
+.partner-review { padding: 9px 0; border-top: 1px solid #e8eeea; }
+.partner-review__meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.partner-review__meta time { color: #849395; font-size: 8px; }
+.partner-review > p { margin: 6px 0 0; color: #536e70; font-size: 10px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
 .password-input { position: relative; display: block; }
 .password-input input { padding-right: 44px; }
 .password-toggle { position: absolute; top: 3px; right: 4px; display: grid; width: 36px; height: 36px; place-items: center; border: 0; border-radius: 8px; color: #7b8e90; background: transparent; }
@@ -233,6 +251,8 @@
 .donation-row__main span { overflow: hidden; color: #87999b; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .donation-row__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .donation-row__report, .donation-row__track { justify-self: start; font-size: 9px; }
+.donation-row__rate { justify-self: start; font-size: 9px; }
+.donation-row__reviewed { display: inline-flex; align-items: center; gap: 4px; color: #956b2c !important; font-size: 9px !important; white-space: nowrap; }
 .donation-row__date { display: flex; align-items: center; gap: 5px; color: #849395; font-size: 9px; white-space: nowrap; }
 .donation-row__date svg { color: #6b9690; }
 .donation-history-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 8px; margin-bottom: 11px; }

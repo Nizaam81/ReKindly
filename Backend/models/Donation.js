@@ -1,5 +1,20 @@
 import mongoose from "mongoose";
 
+const donationReviewSchema = new mongoose.Schema(
+  {
+    rating: {
+      type: Number,
+      required: true,
+      min: 1,
+      max: 5,
+      validate: Number.isInteger,
+    },
+    comment: { type: String, trim: true, maxlength: 1000 },
+    createdAt: { type: Date, default: Date.now, required: true },
+  },
+  { _id: false },
+);
+
 const donationSchema = new mongoose.Schema(
   {
     donor: {
@@ -20,6 +35,7 @@ const donationSchema = new mongoose.Schema(
       required: true,
     },
     items: [{ type: mongoose.Schema.Types.ObjectId, ref: "Item" }],
+    review: { type: donationReviewSchema, default: undefined },
     status: {
       type: String,
       enum: [

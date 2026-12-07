@@ -13,6 +13,7 @@ export const getDashboardSummary = async (_req, res) => {
     distributedDonationCount,
     donorActivity,
     collectionTime,
+    satisfaction,
   ] = await Promise.all([
     User.countDocuments({ role: "donor", isActive: true }),
     Beneficiary.countDocuments({ isActive: true }),
@@ -54,6 +55,21 @@ export const getDashboardSummary = async (_req, res) => {
         },
       },
     ]),
+    Donation.aggregate([
+      {
+        $match: {
+          status: "completed",
+          "review.rating": { $gte: 1 },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          ratingCount: { $sum: 1 },
+          averageRating: { $avg: "$review.rating" },
+        },
+      },
+    ]),
   ]);
 
   const donorTotals = donorActivity[0];
@@ -64,6 +80,9 @@ export const getDashboardSummary = async (_req, res) => {
     : 0;
   const averageCollectionTimeHours = collectionTime[0]
     ? Math.round((collectionTime[0].averageMilliseconds / 3_600_000) * 10) / 10
+    : null;
+  const averageSatisfactionRating = satisfaction[0]
+    ? Math.round(satisfaction[0].averageRating * 10) / 10
     : null;
 
   res.json({
@@ -78,6 +97,8 @@ export const getDashboardSummary = async (_req, res) => {
         distributedDonationCount,
         repeatDonorRate,
         averageCollectionTimeHours,
+        averageSatisfactionRating,
+        satisfactionResponseCount: satisfaction[0]?.ratingCount || 0,
       },
     },
   });

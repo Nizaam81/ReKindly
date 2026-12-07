@@ -64,6 +64,7 @@ test("validates account input and protects authenticated endpoints", async () =>
     "/api/v1/complaints",
     "/api/v1/beneficiaries/me",
     "/api/v1/locations/507f1f77bcf86cd799439011/default",
+    "/api/v1/donations/507f1f77bcf86cd799439011/review",
     "/api/v1/notifications",
     "/api/v1/notifications/read-all",
     "/api/v1/notifications/507f1f77bcf86cd799439011/read",

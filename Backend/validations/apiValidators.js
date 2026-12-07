@@ -342,3 +342,23 @@ export const validateComplaintReview = (body) => {
   }
   return errors;
 };
+
+export const validateDonationReview = (body) => {
+  const errors = [];
+  for (const field of Object.keys(body)) {
+    if (!["rating", "comment"].includes(field)) {
+      errors.push(`${field} cannot be submitted with a donation review`);
+    }
+  }
+  if (!Number.isInteger(body.rating) || body.rating < 1 || body.rating > 5) {
+    errors.push("Rating must be a whole number from 1 to 5");
+  }
+  if (body.comment !== undefined) {
+    if (typeof body.comment !== "string") {
+      errors.push("Review comment must be a string");
+    } else if (body.comment.length > 1000) {
+      errors.push("Review comment must be at most 1000 characters");
+    }
+  }
+  return errors;
+};

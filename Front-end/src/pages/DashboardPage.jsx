@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   Shirt,
   Sparkles,
+  Star,
   TrendingUp,
   Trash2,
   Users,
@@ -34,10 +35,12 @@ import BeneficiaryProfileForm from "../components/BeneficiaryProfileForm.jsx";
 import CategoryManager from "../components/CategoryManager.jsx";
 import ComplaintHistory from "../components/ComplaintHistory.jsx";
 import ComplaintQueue from "../components/ComplaintQueue.jsx";
+import DonationReviewForm from "../components/DonationReviewForm.jsx";
 import IssueReportForm from "../components/IssueReportForm.jsx";
 import Modal from "../components/Modal.jsx";
 import NotificationCenter from "../components/NotificationCenter.jsx";
 import PageLoader from "../components/PageLoader.jsx";
+import PartnerReviewsPanel from "../components/PartnerReviewsPanel.jsx";
 import ProfileForm from "../components/ProfileForm.jsx";
 import { signOut } from "../app/authSlice.js";
 import * as reuseService from "../services/reuseService.js";
@@ -191,7 +194,12 @@ function DonationForm({ beneficiaries, locations, categories, categoriesLoading,
     },
   });
   const selectedCategorySlug = useWatch({ control, name: "category" });
+  const selectedBeneficiaryId = useWatch({ control, name: "beneficiaryId" });
   const selectedCategory = categories.find((category) => category.slug === selectedCategorySlug);
+  const selectedBeneficiary = beneficiaries.find(
+    (beneficiary) => beneficiary._id === selectedBeneficiaryId,
+  );
+  const [reviewPanelBeneficiaryId, setReviewPanelBeneficiaryId] = useState("");
 
   useEffect(() => {
     if (categories.length > 0 && !categories.some((category) => category.slug === selectedCategorySlug)) {
@@ -256,6 +264,25 @@ function DonationForm({ beneficiaries, locations, categories, categoriesLoading,
             </select>
             <FieldError>{errors.beneficiaryId?.message}</FieldError>
           </label>
+          {selectedBeneficiary && (
+            <div className="partner-review-access">
+              <button
+                className="text-button"
+                type="button"
+                aria-expanded={reviewPanelBeneficiaryId === selectedBeneficiary._id}
+                onClick={() =>
+                  setReviewPanelBeneficiaryId((currentId) =>
+                    currentId === selectedBeneficiary._id ? "" : selectedBeneficiary._id,
+                  )
+                }
+              >
+                <Star size={14} /> {reviewPanelBeneficiaryId === selectedBeneficiary._id ? "Hide community feedback" : "Read community feedback"}
+              </button>
+              {reviewPanelBeneficiaryId === selectedBeneficiary._id && (
+                <PartnerReviewsPanel key={selectedBeneficiary._id} beneficiary={selectedBeneficiary} />
+              )}
+            </div>
+          )}
           <label className="form-field">
             <span>Pickup address</span>
             <select {...register("locationId", { required: "Choose a pickup address" })}>
@@ -362,7 +389,7 @@ function DonationTimeline({ donation, request }) {
   );
 }
 
-const DonationRow = memo(function DonationRow({ donation, request, onReport }) {
+const DonationRow = memo(function DonationRow({ donation, request, onReport, onRate }) {
   const [trackingExpanded, setTrackingExpanded] = useState(false);
   const itemCount = donation.items?.reduce((total, item) => total + item.quantity, 0) || 0;
   return (
@@ -385,6 +412,17 @@ const DonationRow = memo(function DonationRow({ donation, request, onReport }) {
           <button className="text-button donation-row__report" type="button" onClick={() => onReport(donation)}>
             <Flag size={13} /> Report an issue
           </button>
+          {donation.status === "completed" && (
+            donation.review?.rating ? (
+              <span className="donation-row__reviewed">
+                <Star size={13} fill="currentColor" /> Rated {donation.review.rating}/5
+              </span>
+            ) : (
+              <button className="text-button donation-row__rate" type="button" onClick={() => onRate(donation)}>
+                <Star size={13} /> Rate handoff
+              </button>
+            )
+          )}
         </div>
       </div>
       <div className="donation-row__date"><CalendarDays size={15} />{formatDate(request?.scheduledDate || request?.preferredDate || donation.createdAt)}</div>
@@ -408,6 +446,7 @@ function DonorDashboard({ user }) {
   const [locationToDelete, setLocationToDelete] = useState(null);
   const [workingLocationId, setWorkingLocationId] = useState("");
   const [complaintTarget, setComplaintTarget] = useState(null);
+  const [ratingTarget, setRatingTarget] = useState(null);
   const [donationSearch, setDonationSearch] = useState("");
   const [donationStatusFilter, setDonationStatusFilter] = useState("all");
 
@@ -468,6 +507,7 @@ function DonorDashboard({ user }) {
     });
   }, [donationSearch, donationStatusFilter, donations]);
   const openComplaintForm = useCallback((donation) => setComplaintTarget(donation), []);
+  const openRatingForm = useCallback((donation) => setRatingTarget(donation), []);
   const makeDefaultAddress = useCallback(async (location) => {
     setWorkingLocationId(location._id);
     try {
@@ -581,6 +621,7 @@ function DonorDashboard({ user }) {
                     donation={donation}
                     request={requestByDonationId.get(donation._id)}
                     onReport={openComplaintForm}
+                    onRate={openRatingForm}
                   />
                 ))}
               </div>
@@ -681,6 +722,22 @@ function DonorDashboard({ user }) {
           onCreated={() => {
             setComplaintTarget(null);
             refreshData();
+          }}
+        />
+      )}
+      {ratingTarget && (
+        <DonationReviewForm
+          donation={ratingTarget}
+          onCancel={() => setRatingTarget(null)}
+          onCreated={(review) => {
+            setDonations((current) =>
+              current.map((donation) =>
+                donation._id === ratingTarget._id
+                  ? { ...donation, review }
+                  : donation,
+              ),
+            );
+            setRatingTarget(null);
           }}
         />
       )}
@@ -1101,8 +1158,12 @@ function AdminDashboard({ user }) {
                 <div><span className="eyebrow">Average collection time</span><strong>{summary.averageCollectionTimeHours == null ? "—" : `${summary.averageCollectionTimeHours}h`}</strong><p>From request creation to doorstep collection</p></div>
               </article>
               <article className="admin-report-card panel">
-                <span className="admin-report-card__icon"><Check size={18} /></span>
-                <div><span className="eyebrow">Recipient satisfaction</span><strong>Not tracked</strong><p>Ratings are not collected by the current platform.</p></div>
+                <span className="admin-report-card__icon"><Star size={18} /></span>
+                <div>
+                  <span className="eyebrow">User satisfaction</span>
+                  <strong>{summary.averageSatisfactionRating == null ? "—" : `${summary.averageSatisfactionRating} / 5`}</strong>
+                  <p>{summary.satisfactionResponseCount} completed handoff rating{summary.satisfactionResponseCount === 1 ? "" : "s"}</p>
+                </div>
               </article>
             </section>
             <div className="admin-panels-grid">

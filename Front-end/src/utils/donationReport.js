@@ -18,6 +18,8 @@ const reportColumns = [
   "Collected At",
   "Recipient Confirmed At",
   "Handoff Completed At",
+  "Satisfaction Rating",
+  "Public Feedback",
 ];
 
 const csvCell = (value) => {
@@ -67,6 +69,8 @@ export const buildDonationReportCsv = (donations, collectionRequests) => {
       dateCell(request?.collectedAt),
       dateCell(request?.receivedAt),
       dateCell(request?.completedAt),
+      donation.review?.rating,
+      donation.review?.comment,
     ]);
   });
 

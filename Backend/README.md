@@ -51,7 +51,13 @@ server and returned without exposing implementation details.
   location as their default with `PATCH /:id/default`, and delete locations
   that are not referenced in donation history with `DELETE /:id`
 - Donors create donations at `POST /api/v1/donations`; users view authorized
-  donation history at `GET /api/v1/donations`
+  donation history at `GET /api/v1/donations`. Donors can submit one 1–5 star
+  review with an optional public comment for each completed donation at
+  `POST /api/v1/donations/:id/review`.
+- Public partner feedback is available at
+  `GET /api/v1/beneficiaries/:id/reviews` for verified, active partners. The
+  response includes an average and total rating count plus up to 50 recent
+  reviews; reviewer identity is not included.
 - `GET /api/v1/donations/collections` lists authorized collection requests;
   status transitions use `PATCH /api/v1/donations/collections/:id/status`
 - Donors and registered recipients can submit donation-linked issue reports at
@@ -70,9 +76,9 @@ creation/review. Notifications are scoped to the signed-in user and retained as
 individual records.
 
 The admin dashboard reports registered donors and partners, donation and
-collection totals, repeat-donor rate, and average time from request creation to
-collection. Recipient satisfaction is not reported because the platform does
-not currently collect ratings.
+collection totals, repeat-donor rate, average time from request creation to
+collection, and average satisfaction from completed-donation reviews with the
+number of rating responses.
 
 Registration creates donor or recipient accounts only. Passwords are stored as
 scrypt hashes; bearer tokens are random, database-backed sessions with a

@@ -5,6 +5,11 @@ export const listBeneficiaries = async () => {
   return response.data.beneficiaries;
 };
 
+export const getBeneficiaryReviews = async (id) => {
+  const response = await apiRequest(`/beneficiaries/${id}/reviews`);
+  return response.data;
+};
+
 export const updateMyProfile = async (details) => {
   const response = await patchJson("/auth/profile", details);
   return response.data.user;
@@ -133,4 +138,9 @@ export const listCollectionRequests = async () => {
 export const updateCollectionStatus = async (id, details) => {
   const response = await patchJson(`/donations/collections/${id}/status`, details);
   return response.data.collectionRequest;
+};
+
+export const submitDonationReview = async (id, details) => {
+  const response = await postJson(`/donations/${id}/review`, details);
+  return response.data.review;
 };

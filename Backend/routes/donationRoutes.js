@@ -4,6 +4,7 @@ import {
   getDonation,
   listCollectionRequests,
   listDonations,
+  submitDonationReview,
   updateCollectionStatus,
 } from "../controllers/donationController.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
@@ -12,6 +13,7 @@ import validateObjectId from "../middleware/validateObjectId.js";
 import {
   validateCollectionUpdate,
   validateDonation,
+  validateDonationReview,
 } from "../validations/apiValidators.js";
 
 const router = Router();
@@ -30,6 +32,13 @@ router.patch(
   validateObjectId("id"),
   validate(validateCollectionUpdate),
   updateCollectionStatus,
+);
+router.post(
+  "/:id/review",
+  requireRole("donor"),
+  validateObjectId("id"),
+  validate(validateDonationReview),
+  submitDonationReview,
 );
 router.get("/:id", validateObjectId("id"), getDonation);
 

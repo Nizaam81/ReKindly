@@ -140,6 +140,43 @@ export const getDonation = async (req, res) => {
   res.json({ success: true, data: { donation } });
 };
 
+export const submitDonationReview = async (req, res) => {
+  const donation = await Donation.findOne({
+    _id: req.params.id,
+    donor: req.user._id,
+  }).select("status review");
+  if (!donation) {
+    throw httpError(404, "Donation not found");
+  }
+  if (donation.status !== "completed") {
+    throw httpError(409, "A review can only be submitted after the handoff is completed");
+  }
+  if (donation.review?.rating !== undefined) {
+    throw httpError(409, "A review has already been submitted for this donation");
+  }
+
+  const review = {
+    rating: req.body.rating,
+    comment: req.body.comment?.trim() || undefined,
+    createdAt: new Date(),
+  };
+  const savedDonation = await Donation.findOneAndUpdate(
+    {
+      _id: donation._id,
+      donor: req.user._id,
+      status: "completed",
+      "review.rating": { $exists: false },
+    },
+    { $set: { review } },
+    { new: true, runValidators: true },
+  ).select("review");
+  if (!savedDonation) {
+    throw httpError(409, "A review has already been submitted for this donation");
+  }
+
+  res.status(201).json({ success: true, data: { review: savedDonation.review } });
+};
+
 export const listCollectionRequests = async (req, res) => {
   let filter = {};
   if (req.user.role === "donor") {
