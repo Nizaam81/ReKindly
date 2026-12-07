@@ -1,16 +1,25 @@
-# React + Vite
+# ReuseConnect frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Responsive React application for community donations and reuse.
 
-Currently, two official plugins are available:
+## Local development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Install dependencies with `npm install`.
+2. Copy `.env.example` to `.env` and set `VITE_API_BASE_URL` if the backend is
+   not running at `http://localhost:5000/api/v1`.
+3. Start the backend from `Backend/`, then run `npm run dev` from this folder.
 
-## React Compiler
+Use `npm run build` to create the production bundle and `npm run lint` to check
+the frontend source.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Structure
 
-## Expanding the Oxlint configuration
+- `src/app/` configures Redux Toolkit and route-level lazy loading.
+- `src/pages/` contains the landing, authentication, and dashboard views.
+- `src/components/` contains shared UI and loading/error boundaries.
+- `src/services/` contains the fetch client and API functions.
+- `src/validations/` contains React Hook Form rules.
+- `src/utils/` contains formatting helpers.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+The API client reads `VITE_API_BASE_URL` and sends the current session token as
+a bearer token. Donor and recipient workflows use the `/api/v1` backend.
