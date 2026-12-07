@@ -37,3 +37,22 @@ test("serves the root route and returns JSON for API errors", async () => {
   assert.equal(malformedJson.status, 400);
   assert.equal((await malformedJson.json()).success, false);
 });
+
+test("validates account input and protects authenticated endpoints", async () => {
+  const invalidRegistration = await fetch(`${baseUrl}/api/v1/auth/register`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: "not-an-email", password: "short" }),
+  });
+  assert.equal(invalidRegistration.status, 400);
+  const validationBody = await invalidRegistration.json();
+  assert.equal(validationBody.success, false);
+  assert.ok(validationBody.errors.length >= 3);
+
+  const protectedRoute = await fetch(`${baseUrl}/api/v1/donations`);
+  assert.equal(protectedRoute.status, 401);
+  assert.deepEqual(await protectedRoute.json(), {
+    success: false,
+    message: "Authentication required",
+  });
+});

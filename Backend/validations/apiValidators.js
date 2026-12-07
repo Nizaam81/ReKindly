@@ -1,0 +1,165 @@
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const objectIdPattern = /^[a-f\d]{24}$/i;
+const categories = ["clothes", "household"];
+const conditions = ["new", "gently_used", "good", "fair"];
+const timeSlots = ["morning", "afternoon", "evening"];
+const statuses = [
+  "accepted",
+  "scheduled",
+  "collected",
+  "received",
+  "completed",
+  "cancelled",
+];
+
+const isString = (value) => typeof value === "string" && value.trim().length > 0;
+const addStringError = (errors, body, field, label) => {
+  if (!isString(body[field])) {
+    errors.push(`${label} is required`);
+  }
+};
+
+export const validateRegistration = (body) => {
+  const errors = [];
+  addStringError(errors, body, "fullName", "Full name");
+  if (!emailPattern.test(body.email || "")) {
+    errors.push("A valid email is required");
+  }
+  if (typeof body.password !== "string" || body.password.length < 8) {
+    errors.push("Password must be at least 8 characters");
+  }
+  if (body.role !== undefined && !["donor", "recipient"].includes(body.role)) {
+    errors.push("Role must be donor or recipient");
+  }
+  if (body.phone !== undefined && typeof body.phone !== "string") {
+    errors.push("Phone must be a string");
+  }
+  return errors;
+};
+
+export const validateLogin = (body) => {
+  const errors = [];
+  if (!emailPattern.test(body.email || "")) {
+    errors.push("A valid email is required");
+  }
+  if (typeof body.password !== "string" || body.password.length === 0) {
+    errors.push("Password is required");
+  }
+  return errors;
+};
+
+export const validateBeneficiary = (body) => {
+  const errors = [];
+  addStringError(errors, body, "name", "Organization or beneficiary name");
+  if (!["ngo", "orphanage", "individual"].includes(body.type)) {
+    errors.push("Type must be ngo, orphanage, or individual");
+  }
+  addStringError(errors, body, "contactName", "Contact name");
+  if (!emailPattern.test(body.email || "")) {
+    errors.push("A valid contact email is required");
+  }
+  addStringError(errors, body, "phone", "Contact phone");
+  return errors;
+};
+
+export const validateLocation = (body) => {
+  const errors = [];
+  for (const [field, label] of [
+    ["label", "Location label"],
+    ["addressLine1", "Address line 1"],
+    ["city", "City"],
+    ["state", "State"],
+    ["postalCode", "Postal code"],
+    ["country", "Country"],
+  ]) {
+    addStringError(errors, body, field, label);
+  }
+
+  if (body.coordinates !== undefined) {
+    const { latitude, longitude } = body.coordinates || {};
+    if (
+      !Number.isFinite(latitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      !Number.isFinite(longitude) ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      errors.push("Coordinates must include valid latitude and longitude");
+    }
+  }
+  return errors;
+};
+
+export const validateDonation = (body) => {
+  const errors = [];
+  if (!objectIdPattern.test(body.beneficiaryId || "")) {
+    errors.push("A valid beneficiaryId is required");
+  }
+  if (!objectIdPattern.test(body.locationId || "")) {
+    errors.push("A valid locationId is required");
+  }
+  const date = new Date(body.preferredDate);
+  if (!body.preferredDate || Number.isNaN(date.valueOf()) || date <= new Date()) {
+    errors.push("Preferred pickup date must be in the future");
+  }
+  if (!timeSlots.includes(body.timeSlot)) {
+    errors.push("Time slot must be morning, afternoon, or evening");
+  }
+  if (!Array.isArray(body.items) || body.items.length === 0 || body.items.length > 50) {
+    errors.push("Between 1 and 50 donation items are required");
+  } else {
+    const itemTypes = new Set();
+    body.items.forEach((item, index) => {
+      if (!item || !categories.includes(item.category)) {
+        errors.push(`Item ${index + 1} must have category clothes or household`);
+      }
+      if (!isString(item && item.itemType)) {
+        errors.push(`Item ${index + 1} must have an itemType`);
+      } else {
+        const normalizedItemType = item.itemType.trim().toLowerCase();
+        if (itemTypes.has(normalizedItemType)) {
+          errors.push("Donation item types must be unique");
+        }
+        itemTypes.add(normalizedItemType);
+      }
+      if (!Number.isInteger(item && item.quantity) || item.quantity < 1 || item.quantity > 10000) {
+        errors.push(`Item ${index + 1} quantity must be an integer from 1 to 10000`);
+      }
+      if (!conditions.includes(item && item.condition)) {
+        errors.push(`Item ${index + 1} condition is invalid`);
+      }
+      if (item && item.description !== undefined && typeof item.description !== "string") {
+        errors.push(`Item ${index + 1} description must be a string`);
+      }
+    });
+  }
+  if (body.notes !== undefined && typeof body.notes !== "string") {
+    errors.push("Notes must be a string");
+  }
+  return errors;
+};
+
+export const validateCollectionUpdate = (body) => {
+  const errors = [];
+  if (!statuses.includes(body.status)) {
+    errors.push("A valid collection status is required");
+  }
+  if (body.status === "scheduled") {
+    const scheduledDate = new Date(body.scheduledDate);
+    if (
+      !body.scheduledDate ||
+      Number.isNaN(scheduledDate.valueOf()) ||
+      scheduledDate <= new Date()
+    ) {
+      errors.push("A future scheduledDate is required when scheduling");
+    }
+    if (body.timeSlot !== undefined && !timeSlots.includes(body.timeSlot)) {
+      errors.push("Time slot must be morning, afternoon, or evening");
+    }
+  }
+  if (body.statusNote !== undefined && typeof body.statusNote !== "string") {
+    errors.push("Status note must be a string");
+  }
+  return errors;
+};

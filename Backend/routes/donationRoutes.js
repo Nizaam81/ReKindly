@@ -1,0 +1,36 @@
+import { Router } from "express";
+import {
+  createDonation,
+  getDonation,
+  listCollectionRequests,
+  listDonations,
+  updateCollectionStatus,
+} from "../controllers/donationController.js";
+import { requireAuth, requireRole } from "../middleware/auth.js";
+import validate from "../middleware/validate.js";
+import validateObjectId from "../middleware/validateObjectId.js";
+import {
+  validateCollectionUpdate,
+  validateDonation,
+} from "../validations/apiValidators.js";
+
+const router = Router();
+
+router.use(requireAuth);
+router.post(
+  "/",
+  requireRole("donor"),
+  validate(validateDonation),
+  createDonation,
+);
+router.get("/", listDonations);
+router.get("/collections", listCollectionRequests);
+router.patch(
+  "/collections/:id/status",
+  validateObjectId("id"),
+  validate(validateCollectionUpdate),
+  updateCollectionStatus,
+);
+router.get("/:id", validateObjectId("id"), getDonation);
+
+export default router;

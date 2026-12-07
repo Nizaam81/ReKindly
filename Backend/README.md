@@ -9,6 +9,11 @@ port `5000` by default; set `PORT` to override it.
 The server connects to MongoDB before accepting requests and exits with a
 startup error if the connection cannot be established.
 Run `npm test` from this directory for the backend HTTP smoke tests.
+Copy `.env.example` to `.env` for a local configuration template. Set
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 12 characters) before running
+`npm run seed` if an initial administrator account is needed. The seed command
+uses reserved `.test` email addresses for its sample donor and recipient and is
+safe to rerun.
 
 ## Structure
 
@@ -17,7 +22,27 @@ Run `npm test` from this directory for the backend HTTP smoke tests.
 - `middleware/` contains request validation, authorization, and error handling.
 - `models/` contains Mongoose models.
 - `routes/` maps HTTP endpoints to controllers.
+- `validations/` contains request-body validation rules.
+- `scripts/` contains local data seeding utilities.
 
 Unhandled API errors use the JSON shape
 `{ "success": false, "message": "..." }`. Internal errors are logged on the
 server and returned without exposing implementation details.
+
+## Initial API
+
+- `POST /api/v1/auth/register` and `POST /api/v1/auth/login`
+- `GET /api/v1/auth/me` and `POST /api/v1/auth/logout`
+- `GET /api/v1/beneficiaries` lists verified recipients; recipients onboard at
+  `POST /api/v1/beneficiaries/onboarding`
+- Admins verify profiles with `PATCH /api/v1/beneficiaries/:id/verification`
+- Authenticated users manage pickup locations at `/api/v1/locations`
+- Donors create donations at `POST /api/v1/donations`; users view authorized
+  donation history at `GET /api/v1/donations`
+- `GET /api/v1/donations/collections` lists authorized collection requests;
+  status transitions use `PATCH /api/v1/donations/collections/:id/status`
+
+Registration creates donor or recipient accounts only. Passwords are stored as
+scrypt hashes; bearer tokens are random, database-backed sessions with a
+seven-day expiry. The admin role can only be provisioned by the seed script or
+an authorized database operation.

@@ -1,0 +1,229 @@
+import Beneficiary from "../models/Beneficiary.js";
+import CollectionRequest from "../models/CollectionRequest.js";
+import Donation from "../models/Donation.js";
+import Item from "../models/Item.js";
+import Location from "../models/Location.js";
+import httpError from "../utils/httpError.js";
+
+const populatedDonation = (query) =>
+  query
+    .populate("donor", "fullName email phone")
+    .populate("beneficiary", "name type verificationStatus")
+    .populate("location")
+    .populate("items");
+
+const visibleDonationFilter = async (user) => {
+  if (user.role === "admin") {
+    return {};
+  }
+  if (user.role === "donor") {
+    return { donor: user._id };
+  }
+
+  const beneficiary = await Beneficiary.findOne({ user: user._id }).select("_id");
+  return beneficiary ? { beneficiary: beneficiary._id } : { _id: null };
+};
+
+export const createDonation = async (req, res) => {
+  const beneficiary = await Beneficiary.findOne({
+    _id: req.body.beneficiaryId,
+    verificationStatus: "verified",
+    isActive: true,
+  });
+  if (!beneficiary) {
+    throw httpError(404, "Verified beneficiary not found");
+  }
+
+  const location = await Location.findOne({
+    _id: req.body.locationId,
+    owner: req.user._id,
+  });
+  if (!location) {
+    throw httpError(404, "Pickup location not found");
+  }
+
+  const donation = await Donation.create({
+    donor: req.user._id,
+    beneficiary: beneficiary._id,
+    location: location._id,
+    notes: req.body.notes,
+    status: "requested",
+  });
+
+  try {
+    const items = await Item.insertMany(
+      req.body.items.map((item) => ({ ...item, donation: donation._id })),
+    );
+    donation.items = items.map((item) => item._id);
+    await donation.save();
+
+    await CollectionRequest.create({
+      donation: donation._id,
+      donor: req.user._id,
+      beneficiary: beneficiary._id,
+      preferredDate: req.body.preferredDate,
+      timeSlot: req.body.timeSlot,
+      status: "requested",
+    });
+  } catch (error) {
+    const cleanupResults = await Promise.allSettled([
+      CollectionRequest.deleteOne({ donation: donation._id }),
+      Item.deleteMany({ donation: donation._id }),
+      Donation.deleteOne({ _id: donation._id }),
+    ]);
+    const cleanupErrors = cleanupResults
+      .filter((result) => result.status === "rejected")
+      .map((result) => result.reason);
+    if (cleanupErrors.length > 0) {
+      throw new AggregateError(
+        [error, ...cleanupErrors],
+        "Donation creation failed and cleanup was incomplete",
+      );
+    }
+    throw error;
+  }
+
+  const result = await populatedDonation(Donation.findById(donation._id));
+  res.status(201).json({ success: true, data: { donation: result } });
+};
+
+export const listDonations = async (req, res) => {
+  const filter = await visibleDonationFilter(req.user);
+  const donations = await populatedDonation(Donation.find(filter).sort({ createdAt: -1 }));
+  res.json({ success: true, data: { donations } });
+};
+
+export const getDonation = async (req, res) => {
+  const filter = await visibleDonationFilter(req.user);
+  const donation = await populatedDonation(
+    Donation.findOne({ _id: req.params.id, ...filter }),
+  );
+  if (!donation) {
+    throw httpError(404, "Donation not found");
+  }
+
+  res.json({ success: true, data: { donation } });
+};
+
+export const listCollectionRequests = async (req, res) => {
+  let filter = {};
+  if (req.user.role === "donor") {
+    filter = { donor: req.user._id };
+  } else if (req.user.role === "recipient") {
+    const beneficiary = await Beneficiary.findOne({ user: req.user._id }).select("_id");
+    filter = beneficiary ? { beneficiary: beneficiary._id } : { _id: null };
+  }
+
+  const collectionRequests = await CollectionRequest.find(filter)
+    .populate({
+      path: "donation",
+      populate: [{ path: "location" }, { path: "items" }],
+    })
+    .populate("donor", "fullName email phone")
+    .populate("beneficiary", "name type")
+    .sort({ createdAt: -1 });
+  res.json({ success: true, data: { collectionRequests } });
+};
+
+const allowedTransitions = {
+  requested: ["accepted", "cancelled"],
+  accepted: ["scheduled", "cancelled"],
+  scheduled: ["collected", "cancelled"],
+  collected: ["received"],
+  received: ["completed"],
+  completed: [],
+  cancelled: [],
+};
+
+const statusTimestamps = {
+  accepted: "acceptedAt",
+  collected: "collectedAt",
+  received: "receivedAt",
+  completed: "completedAt",
+  cancelled: "cancelledAt",
+};
+
+export const updateCollectionStatus = async (req, res) => {
+  const collectionRequest = await CollectionRequest.findById(req.params.id);
+  if (!collectionRequest) {
+    throw httpError(404, "Collection request not found");
+  }
+
+  const isAdmin = req.user.role === "admin";
+  const isDonor = collectionRequest.donor.equals(req.user._id);
+  let isBeneficiaryUser = false;
+  if (req.user.role === "recipient") {
+    isBeneficiaryUser = Boolean(
+      await Beneficiary.exists({
+        _id: collectionRequest.beneficiary,
+        user: req.user._id,
+        verificationStatus: "verified",
+        isActive: true,
+      }),
+    );
+  }
+
+  if (!isAdmin && !isDonor && !isBeneficiaryUser) {
+    throw httpError(404, "Collection request not found");
+  }
+
+  const { status } = req.body;
+  const canCancel = status === "cancelled" && (isAdmin || isDonor);
+  const canAdvance = isAdmin || isBeneficiaryUser;
+  if (
+    !allowedTransitions[collectionRequest.status].includes(status) ||
+    (!canCancel && !canAdvance)
+  ) {
+    throw httpError(400, "This collection status transition is not allowed");
+  }
+
+  const previousStatus = collectionRequest.status;
+  const previousDate = collectionRequest.scheduledDate;
+  const previousTimeSlot = collectionRequest.timeSlot;
+  const previousNote = collectionRequest.statusNote;
+  const timestampField = statusTimestamps[status];
+  const previousTimestamp = timestampField
+    ? collectionRequest[timestampField]
+    : undefined;
+  collectionRequest.status = status;
+  collectionRequest.statusNote = req.body.statusNote;
+  if (status === "scheduled") {
+    collectionRequest.scheduledDate = req.body.scheduledDate;
+    if (req.body.timeSlot) {
+      collectionRequest.timeSlot = req.body.timeSlot;
+    }
+  }
+  if (timestampField) {
+    collectionRequest[timestampField] = new Date();
+  }
+  await collectionRequest.save();
+
+  try {
+    const result = await Donation.updateOne(
+      { _id: collectionRequest.donation },
+      { $set: { status } },
+    );
+    if (result.matchedCount !== 1) {
+      throw httpError(500, "The donation linked to this collection request is missing");
+    }
+  } catch (error) {
+    collectionRequest.status = previousStatus;
+    collectionRequest.scheduledDate = previousDate;
+    collectionRequest.timeSlot = previousTimeSlot;
+    collectionRequest.statusNote = previousNote;
+    if (timestampField) {
+      collectionRequest[timestampField] = previousTimestamp;
+    }
+    try {
+      await collectionRequest.save();
+    } catch (rollbackError) {
+      throw new AggregateError(
+        [error, rollbackError],
+        "Collection status update failed and could not be rolled back",
+      );
+    }
+    throw error;
+  }
+
+  res.json({ success: true, data: { collectionRequest } });
+};

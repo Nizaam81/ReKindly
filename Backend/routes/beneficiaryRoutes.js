@@ -1,0 +1,32 @@
+import { Router } from "express";
+import {
+  getMyBeneficiary,
+  listVerifiedBeneficiaries,
+  onboardBeneficiary,
+  reviewBeneficiary,
+} from "../controllers/beneficiaryController.js";
+import { requireAuth, requireRole } from "../middleware/auth.js";
+import validate from "../middleware/validate.js";
+import validateObjectId from "../middleware/validateObjectId.js";
+import { validateBeneficiary } from "../validations/apiValidators.js";
+
+const router = Router();
+
+router.get("/", listVerifiedBeneficiaries);
+router.get("/me", requireAuth, requireRole("recipient"), getMyBeneficiary);
+router.post(
+  "/onboarding",
+  requireAuth,
+  requireRole("recipient"),
+  validate(validateBeneficiary),
+  onboardBeneficiary,
+);
+router.patch(
+  "/:id/verification",
+  requireAuth,
+  requireRole("admin"),
+  validateObjectId("id"),
+  reviewBeneficiary,
+);
+
+export default router;
