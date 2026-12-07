@@ -58,6 +58,9 @@ server and returned without exposing implementation details.
   `GET /api/v1/beneficiaries/:id/reviews` for verified, active partners. The
   response includes an average and total rating count plus up to 50 recent
   reviews; reviewer identity is not included.
+- Public impact counts are available at `GET /api/v1/impact`. They include
+  active verified partners, completed handoffs, and quantities of items from
+  completed donations only.
 - `GET /api/v1/donations/collections` lists authorized collection requests;
   status transitions use `PATCH /api/v1/donations/collections/:id/status`.
   Donors may cancel a request before collection; recipients advance it through

@@ -5,6 +5,7 @@ import beneficiaryRoutes from "./beneficiaryRoutes.js";
 import categoryRoutes from "./categoryRoutes.js";
 import complaintRoutes from "./complaintRoutes.js";
 import donationRoutes from "./donationRoutes.js";
+import impactRoutes from "./impactRoutes.js";
 import locationRoutes from "./locationRoutes.js";
 import notificationRoutes from "./notificationRoutes.js";
 
@@ -21,6 +22,7 @@ router.use("/api/v1/categories", categoryRoutes);
 router.use("/api/v1/complaints", complaintRoutes);
 router.use("/api/v1/locations", locationRoutes);
 router.use("/api/v1/donations", donationRoutes);
+router.use("/api/v1/impact", impactRoutes);
 router.use("/api/v1/notifications", notificationRoutes);
 
 export default router;

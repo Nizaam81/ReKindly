@@ -5,6 +5,11 @@ export const listBeneficiaries = async () => {
   return response.data.beneficiaries;
 };
 
+export const getPublicImpact = async () => {
+  const response = await apiRequest("/impact");
+  return response.data.impact;
+};
+
 export const getBeneficiaryReviews = async (id) => {
   const response = await apiRequest(`/beneficiaries/${id}/reviews`);
   return response.data;

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import Brand from "../components/Brand.jsx";
+import PublicImpactStats from "../components/PublicImpactStats.jsx";
 
 const steps = [
   {
@@ -112,6 +113,8 @@ export default function LandingPage() {
             <Link to="/auth?mode=register">Join your local reuse circle <ArrowUpRight size={16} /></Link>
           </div>
         </section>
+
+        <PublicImpactStats />
 
         <section className="how-section page-width" id="how-it-works">
           <div className="section-heading">

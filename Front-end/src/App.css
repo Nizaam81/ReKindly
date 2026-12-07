@@ -86,6 +86,21 @@
 .promise-strip__inner strong { color: #315256; }
 .promise-strip__inner a { color: var(--green); font-weight: 700; }
 
+.impact-section { padding-block: 62px 20px; }
+.impact-section__heading { max-width: 550px; margin: 0 auto 25px; text-align: center; }
+.impact-section__heading h2 { margin: 10px 0 7px; color: var(--ink); font-size: 30px; font-weight: 550; letter-spacing: -1.2px; }
+.impact-section__heading p { margin: 0; color: #788b8d; font-size: 11px; line-height: 1.65; }
+.impact-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.impact-stat { display: flex; min-width: 0; align-items: flex-start; gap: 12px; padding: 18px; border: 1px solid #e5eae7; border-radius: 14px; background: rgba(255, 253, 249, .84); }
+.impact-stat__icon { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border-radius: 11px; color: #28796f; background: #e4f2ee; }
+.impact-stat:nth-child(2) .impact-stat__icon { color: #a85f48; background: #f9ebe4; }
+.impact-stat:nth-child(3) .impact-stat__icon { color: #567d85; background: #e7f0f1; }
+.impact-stat > div { display: grid; min-width: 0; gap: 4px; }
+.impact-stat strong { color: var(--ink); font-size: 23px; font-weight: 650; letter-spacing: -.5px; }
+.impact-stat > div > span { color: #3d5a5d; font-size: 11px; font-weight: 700; }
+.impact-stat small { color: #849395; font-size: 9px; line-height: 1.5; }
+.impact-section__message { display: flex; min-height: 65px; align-items: center; justify-content: center; gap: 12px; color: #788b8d; font-size: 11px; text-align: center; }
+
 .how-section { padding-top: 92px; padding-bottom: 57px; }
 .section-heading { max-width: 570px; margin: 0 auto 37px; text-align: center; }
 .section-heading h2 { margin: 15px 0 12px; font-size: 43px; font-weight: 500; letter-spacing: -2px; line-height: 1.13; }
@@ -486,6 +501,10 @@
   .promise-strip__inner { min-height: 80px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 7px; }
   .promise-strip__inner p { font-size: 10px; }
   .promise-strip__inner a { font-size: 10px; }
+  .impact-section { padding-top: 43px; }
+  .impact-stats { grid-template-columns: 1fr; }
+  .impact-stat { padding: 14px; }
+  .impact-section__heading h2 { font-size: 26px; }
   .how-section { padding-top: 66px; }
   .section-heading h2 { font-size: 37px; }
   .steps-grid { grid-template-columns: 1fr; gap: 9px; }
