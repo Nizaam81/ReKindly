@@ -108,7 +108,6 @@ export const adminLogin = async (req, res) => {
   }
 
   const user = await authenticateCredentials(req.body);
-  console.log(user)
 
   if ( user.isAdmin !== true) {
     throw httpError(403, "Administrator access is not enabled for this account");
