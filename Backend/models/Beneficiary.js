@@ -25,6 +25,12 @@ const beneficiarySchema = new mongoose.Schema(
     },
     phone: { type: String, required: true, trim: true, maxlength: 30 },
     description: { type: String, trim: true, maxlength: 2000 },
+    verificationDocument: {
+      publicId: { type: String, trim: true },
+      format: { type: String, trim: true },
+      originalName: { type: String, trim: true, maxlength: 255 },
+      uploadedAt: Date,
+    },
     verificationStatus: {
       type: String,
       enum: ["pending", "verified", "rejected"],

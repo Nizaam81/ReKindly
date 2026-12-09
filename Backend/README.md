@@ -18,9 +18,16 @@ startup error if the connection cannot be established.
 Run `npm test` from this directory for the backend HTTP smoke tests.
 Copy `.env.example` to `.env` for a local configuration template. Set
 `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 12 characters) before running
-`npm run seed` if an initial administrator account is needed. The seed command
+`npm run seed` to provision an administrator. The admin account is stored in
+the `User` collection with `role: "admin"` and `isAdmin: true`; its password is
+stored as a scrypt `passwordHash`, never as plaintext. The seed command also
 uses reserved `.test` email addresses for its sample donor and recipient and is
 safe to rerun.
+
+Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and
+`CLOUDINARY_API_SECRET` in `Backend/.env` to enable private NGO verification
+document uploads. Documents are limited to PDF, JPG, or PNG files up to 5 MB;
+only administrators can request a short-lived download link.
 
 ## Structure
 
@@ -38,7 +45,9 @@ server and returned without exposing implementation details.
 
 ## Initial API
 
-- `POST /api/v1/auth/register` and `POST /api/v1/auth/login`
+- `POST /api/v1/auth/register` and `POST /api/v1/auth/login` for donor and
+  recipient accounts; administrator sign-in uses
+  `POST /api/v1/auth/admin/login`
 - `GET /api/v1/auth/me`, `PATCH /api/v1/auth/profile`, and
   `POST /api/v1/auth/logout`; profile updates support name and phone while
   sign-in email remains unchanged

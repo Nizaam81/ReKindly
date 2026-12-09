@@ -7,6 +7,7 @@ import { loadCurrentUser } from "./authSlice.js";
 
 const LandingPage = lazy(() => import("../pages/LandingPage.jsx"));
 const AuthPage = lazy(() => import("../pages/AuthPage.jsx"));
+const AdminLoginPage = lazy(() => import("../pages/AdminLoginPage.jsx"));
 const DashboardPage = lazy(() => import("../pages/DashboardPage.jsx"));
 const PartnerDirectoryPage = lazy(() => import("../pages/PartnerDirectoryPage.jsx"));
 const NotFoundPage = lazy(() => import("../pages/NotFoundPage.jsx"));
@@ -28,6 +29,15 @@ export default function AppRouter() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/partners" element={<PartnerDirectoryPage />} />
         <Route path="/auth" element={<AuthPage />} />
+        <Route
+          path="/ngo/register"
+          element={<AuthPage partnerOnly initialMode="register" />}
+        />
+        <Route
+          path="/ngo/login"
+          element={<AuthPage partnerOnly initialMode="login" />}
+        />
+        <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route element={<ProtectedRoute allowedRoles={dashboardRoles} />}>
           <Route path="/dashboard" element={<DashboardPage />} />
         </Route>

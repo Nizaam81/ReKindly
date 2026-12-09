@@ -1,9 +1,12 @@
 import { memo, useCallback, useMemo, useState } from "react";
-import { Pencil, Plus, Power, Tags } from "lucide-react";
+import { Plus, Power, SquarePen, Tags, Trash2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import Modal from "./Modal.jsx";
+import Pagination from "./Pagination.jsx";
 import * as reuseService from "../services/reuseService.js";
+
+const CATEGORY_PAGE_SIZE = 4;
 
 const itemTypesValidator = (value) => {
   const itemTypes = value.split(",").map((itemType) => itemType.trim()).filter(Boolean);
@@ -22,7 +25,13 @@ const itemTypesValidator = (value) => {
   return true;
 };
 
-const CategoryCard = memo(function CategoryCard({ category, isWorking, onEdit, onToggle }) {
+const CategoryCard = memo(function CategoryCard({
+  category,
+  isWorking,
+  onDelete,
+  onEdit,
+  onToggle,
+}) {
   return (
     <article className="category-card">
       <div className="category-card__heading">
@@ -39,8 +48,15 @@ const CategoryCard = memo(function CategoryCard({ category, isWorking, onEdit, o
         {category.itemTypes.map((itemType) => <span key={itemType}>{itemType}</span>)}
       </div>
       <div className="category-card__actions">
-        <button className="button button--small button--outline" onClick={() => onEdit(category)}>
-          <Pencil size={14} /> Edit
+        <button
+          className="icon-button category-card__edit"
+          type="button"
+          aria-label={`Edit ${category.name}`}
+          title="Edit category"
+          onClick={() => onEdit(category)}
+          disabled={isWorking}
+        >
+          <SquarePen size={16} />
         </button>
         <button
           className="button button--small button--quiet"
@@ -49,15 +65,27 @@ const CategoryCard = memo(function CategoryCard({ category, isWorking, onEdit, o
         >
           <Power size={14} /> {isWorking ? "Saving…" : category.isActive ? "Deactivate" : "Activate"}
         </button>
+        <button
+          className="icon-button category-card__delete"
+          type="button"
+          aria-label={`Delete ${category.name}`}
+          title="Delete category"
+          onClick={() => onDelete(category)}
+          disabled={isWorking}
+        >
+          <Trash2 size={15} />
+        </button>
       </div>
     </article>
   );
 });
 
-export default function CategoryManager({ categories, onSaved }) {
+export default function CategoryManager({ categories, onSaved, onDeleted }) {
   const [isOpen, setIsOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [workingId, setWorkingId] = useState("");
+  const [page, setPage] = useState(1);
   const {
     register,
     handleSubmit,
@@ -68,6 +96,15 @@ export default function CategoryManager({ categories, onSaved }) {
   const sortedCategories = useMemo(
     () => [...categories].sort((first, second) => first.name.localeCompare(second.name)),
     [categories],
+  );
+  const pageCount = Math.ceil(sortedCategories.length / CATEGORY_PAGE_SIZE);
+  const currentPage = Math.min(page, Math.max(pageCount, 1));
+  const visibleCategories = useMemo(
+    () => sortedCategories.slice(
+      (currentPage - 1) * CATEGORY_PAGE_SIZE,
+      currentPage * CATEGORY_PAGE_SIZE,
+    ),
+    [currentPage, sortedCategories],
   );
   const closeForm = useCallback(() => {
     setIsOpen(false);
@@ -122,8 +159,24 @@ export default function CategoryManager({ categories, onSaved }) {
     }
   };
 
+  const deleteCategory = async () => {
+    if (!deleteTarget) return;
+
+    setWorkingId(deleteTarget._id);
+    try {
+      await reuseService.deleteCategory(deleteTarget._id);
+      onDeleted(deleteTarget._id);
+      toast.success(`${deleteTarget.name} deleted.`);
+      setDeleteTarget(null);
+    } catch (error) {
+      toast.error(error.message || "Could not delete this category.");
+    } finally {
+      setWorkingId("");
+    }
+  };
+
   return (
-    <section className="panel admin-section category-manager">
+    <section className="panel admin-section category-manager" id="admin-categories">
       <div className="panel-heading">
         <div><span className="eyebrow">Donation setup</span><h2>Categories &amp; item types</h2></div>
         <button className="button button--small button--primary" onClick={openCreateForm}>
@@ -138,16 +191,53 @@ export default function CategoryManager({ categories, onSaved }) {
         </div>
       ) : (
         <div className="category-manager__list">
-          {sortedCategories.map((category) => (
+          {visibleCategories.map((category) => (
             <CategoryCard
               key={category._id}
               category={category}
               isWorking={workingId === category._id}
+              onDelete={setDeleteTarget}
               onEdit={openEditForm}
               onToggle={toggleCategory}
             />
           ))}
         </div>
+      )}
+      <Pagination
+        currentPage={currentPage}
+        pageCount={pageCount}
+        pageSize={CATEGORY_PAGE_SIZE}
+        total={sortedCategories.length}
+        label="Categories"
+        onPageChange={setPage}
+      />
+      {deleteTarget && (
+        <Modal
+          title="Delete category?"
+          description={`Delete ${deleteTarget.name}? Categories used by existing donations cannot be deleted.`}
+          onClose={() => {
+            if (workingId !== deleteTarget._id) setDeleteTarget(null);
+          }}
+        >
+          <div className="modal-actions">
+            <button
+              className="button button--quiet"
+              type="button"
+              onClick={() => setDeleteTarget(null)}
+              disabled={workingId === deleteTarget._id}
+            >
+              Cancel
+            </button>
+            <button
+              className="button button--primary"
+              type="button"
+              onClick={deleteCategory}
+              disabled={workingId === deleteTarget._id}
+            >
+              {workingId === deleteTarget._id ? "Deleting…" : "Delete category"}
+            </button>
+          </div>
+        </Modal>
       )}
       {isOpen && (
         <Modal

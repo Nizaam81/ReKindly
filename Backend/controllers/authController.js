@@ -4,6 +4,7 @@ import User from "../models/User.js";
 import { createAccessToken } from "../utils/authTokens.js";
 import { hashPassword, verifyPassword } from "../utils/passwords.js";
 import httpError from "../utils/httpError.js";
+import { validateLogin } from "../validations/apiValidators.js";
 
 const sessionLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 
@@ -13,6 +14,7 @@ const publicUser = (user) => ({
   email: user.email,
   phone: user.phone,
   role: user.role,
+  isAdmin: user.isAdmin,
 });
 
 const createSession = async (user) => {
@@ -31,6 +33,7 @@ const createSession = async (user) => {
 };
 
 export const register = async (req, res) => {
+
   const passwordHash = await hashPassword(req.body.password);
   const user = await User.create({
     fullName: req.body.fullName,
@@ -59,16 +62,60 @@ export const register = async (req, res) => {
   }
 };
 
-export const login = async (req, res) => {
-  const user = await User.findOne({ email: req.body.email.toLowerCase() }).select(
-    "+passwordHash",
-  );
-  if (!user || !user.isActive || !(await verifyPassword(req.body.password, user.passwordHash))) {
-    throw httpError(401, "Email or password is incorrect");
+const validateCredentials = (req, res) => {
+  const errors = validateLogin(req.body || {});
+  if (errors.length > 0) {
+    res.status(400).json({
+      success: false,
+      message: "Validation failed",
+      errors,
+    });
+    return false;
   }
 
+  return true;
+};
+
+const authenticateCredentials = async ({ email, password }) => {
+  const user = await User.findOne({ email: email.toLowerCase() }).select("+passwordHash");
+  if (!user || !user.isActive || !(await verifyPassword(password, user.passwordHash))) {
+    throw httpError(401, "Email or password is incorrect");
+  }
+  return user;
+};
+
+const createLoginResponse = async (user, res) => {
   const { token, expiresAt } = await createSession(user);
   res.json({ success: true, data: { user: publicUser(user), token, expiresAt } });
+};
+
+export const login = async (req, res) => {
+  if (!validateCredentials(req, res)) {
+    return;
+  }
+
+  const user = await authenticateCredentials(req.body);
+  if (user.role === "admin" || user.isAdmin) {
+    throw httpError(403, "Use the administrator sign-in page");
+  }
+
+  await createLoginResponse(user, res);
+};
+
+export const adminLogin = async (req, res) => {
+  if (!validateCredentials(req, res)) {
+    return;
+  }
+
+  const user = await authenticateCredentials(req.body);
+  console.log(user)
+
+  if ( user.isAdmin !== true) {
+    throw httpError(403, "Administrator access is not enabled for this account");
+  }
+  
+
+  await createLoginResponse(user, res);
 };
 
 export const getCurrentUser = (req, res) => {

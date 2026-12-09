@@ -12,6 +12,7 @@ import {
   Clock3,
   Download,
   Flag,
+  FileText,
   Home,
   LogOut,
   MapPin,
@@ -24,6 +25,7 @@ import {
   Shirt,
   Sparkles,
   Star,
+  Tags,
   TrendingUp,
   Trash2,
   Users,
@@ -41,6 +43,7 @@ import IssueReportForm from "../components/IssueReportForm.jsx";
 import Modal from "../components/Modal.jsx";
 import NotificationCenter from "../components/NotificationCenter.jsx";
 import PageLoader from "../components/PageLoader.jsx";
+import Pagination from "../components/Pagination.jsx";
 import PartnerReviewsPanel from "../components/PartnerReviewsPanel.jsx";
 import ProfileForm from "../components/ProfileForm.jsx";
 import { signOut } from "../app/authSlice.js";
@@ -64,6 +67,9 @@ const donationStatuses = [
   "received",
   "completed",
 ];
+const DONATION_PAGE_SIZE = 5;
+const ADDRESS_PAGE_SIZE = 2;
+const VERIFICATION_PAGE_SIZE = 5;
 const donationStages = [
   { status: "requested", label: "Request submitted", dateField: "createdAt" },
   { status: "accepted", label: "Partner accepted", dateField: "acceptedAt" },
@@ -72,6 +78,45 @@ const donationStages = [
   { status: "received", label: "Recipient confirmed", dateField: "receivedAt" },
   { status: "completed", label: "Handoff complete", dateField: "completedAt" },
 ];
+const dashboardNavigation = {
+  donor: {
+    label: "YOUR SPACE",
+    links: [
+      { label: "Overview", href: "#donor-overview", icon: Home },
+      { label: "My donations", href: "#donation-history", icon: Package },
+      { label: "Pickup addresses", href: "#pickup-addresses", icon: MapPin },
+    ],
+  },
+  recipient: {
+    label: "PARTNER SPACE",
+    links: [
+      { label: "Overview", href: "#recipient-overview", icon: Home },
+      { label: "Collection requests", href: "#collection-requests", icon: Package },
+    ],
+  },
+  admin: {
+    label: "ADMIN CONSOLE",
+    links: [
+      { label: "Overview", href: "#admin-overview", icon: Home },
+      { label: "Verification queue", href: "#admin-verification", icon: ShieldCheck },
+      { label: "Categories", href: "#admin-categories", icon: Tags },
+      { label: "Issue reports", href: "#admin-issues", icon: Flag },
+      { label: "Donation reports", href: "#admin-donations", icon: Download },
+    ],
+  },
+};
+
+const getLocationSummary = (location) =>
+  [
+    location?.addressLine1,
+    location?.addressLine2,
+    location?.city,
+    location?.state,
+    location?.postalCode,
+    location?.country,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
 const StatCard = memo(function StatCard({ icon: Icon, label, value, note, tone }) {
   return (
@@ -86,6 +131,8 @@ const StatCard = memo(function StatCard({ icon: Icon, label, value, note, tone }
 function DashboardShell({ user, children }) {
   const dispatch = useDispatch();
   const [editingProfile, setEditingProfile] = useState(false);
+  const navigation = dashboardNavigation[user.role] || dashboardNavigation.donor;
+  const [activeNavigation, setActiveNavigation] = useState(navigation.links[0].href);
 
   const handleSignOut = async () => {
     try {
@@ -100,12 +147,17 @@ function DashboardShell({ user, children }) {
     <div className="dashboard-layout">
       <aside className="dashboard-sidebar">
         <Brand />
-        <div className="dashboard-sidebar__section-label">YOUR SPACE</div>
-        <div className="dashboard-sidebar__link dashboard-sidebar__link--active">
-          <Home size={18} /> Overview
-        </div>
-        <div className="dashboard-sidebar__link"><Package size={18} /> My donations</div>
-        <div className="dashboard-sidebar__link"><MapPin size={18} /> Pickup addresses</div>
+        <div className="dashboard-sidebar__section-label">{navigation.label}</div>
+        {navigation.links.map(({ label, href, icon: Icon }) => (
+          <a
+            className={`dashboard-sidebar__link${activeNavigation === href ? " dashboard-sidebar__link--active" : ""}`}
+            href={href}
+            key={href}
+            onClick={() => setActiveNavigation(href)}
+          >
+            <Icon size={18} /> {label}
+          </a>
+        ))}
         <div className="dashboard-sidebar__bottom">
           <div className="sidebar-help">
             <Sparkles size={18} />
@@ -130,6 +182,13 @@ function DashboardShell({ user, children }) {
             </div>
           </div>
         </header>
+        <nav className="dashboard-mobile-nav" aria-label="Dashboard sections">
+          {navigation.links.map(({ label, href, icon: Icon }) => (
+            <a href={href} key={href} onClick={() => setActiveNavigation(href)}>
+              <Icon size={15} /> {label}
+            </a>
+          ))}
+        </nav>
         {children}
       </div>
       {editingProfile && <ProfileForm user={user} onCancel={() => setEditingProfile(false)} />}
@@ -185,7 +244,7 @@ const requiredText = (message) => ({
   validate: (value) => Boolean(value.trim()) || message,
 });
 
-function DonationForm({ beneficiaries, locations, categories, categoriesLoading, onCreated, onCancel }) {
+function DonationForm({ beneficiaries, categories, categoriesLoading, onCreated, onCancel }) {
   const {
     control,
     register,
@@ -241,22 +300,18 @@ function DonationForm({ beneficiaries, locations, categories, categoriesLoading,
   return (
     <Modal
       title="List something to pass on"
-      description="Tell your chosen partner what you have and when pickup works for you."
+      description="Tell your chosen partner what you have. You can share your pickup address after they accept."
       onClose={onCancel}
     >
       {categoriesLoading ? (
         <div className="form-prerequisite"><ShieldCheck size={20} /><p>Loading donation options…</p></div>
-      ) : categories.length === 0 || beneficiaries.length === 0 || locations.length === 0 ? (
+      ) : categories.length === 0 || beneficiaries.length === 0 ? (
         <div className="form-prerequisite">
           <ShieldCheck size={20} />
           <p>
             {categories.length === 0
-              ? "There are no active donation categories yet. Please check back soon."
-              : beneficiaries.length === 0
-                ? "There are no verified community partners to select yet."
-                : locations.length === 0
-                  ? "Add a pickup address before scheduling a donation."
-                  : "Donation options are unavailable right now."}
+              ? "No active donation categories are available right now. An administrator needs to enable a category before a donation can be listed."
+              : "There are no verified community partners to select yet."}
           </p>
         </div>
       ) : (
@@ -290,16 +345,6 @@ function DonationForm({ beneficiaries, locations, categories, categoriesLoading,
               )}
             </div>
           )}
-          <label className="form-field">
-            <span>Pickup address</span>
-            <select {...register("locationId", { required: "Choose a pickup address" })}>
-              <option value="">Choose an address</option>
-              {locations.map((location) => (
-                <option key={location._id} value={location._id}>{location.label} · {location.city}</option>
-              ))}
-            </select>
-            <FieldError>{errors.locationId?.message}</FieldError>
-          </label>
           <div className="form-grid">
             <label className="form-field">
               <span>Category</span>
@@ -338,29 +383,117 @@ function DonationForm({ beneficiaries, locations, categories, categoriesLoading,
   );
 }
 
-function DonationTimeline({ donation, request }) {
-  if (!request) {
-    return <p className="donation-tracking__unavailable">Collection tracking is not available for this donation.</p>;
-  }
+function PickupLocationForm({
+  locations,
+  isSubmitting,
+  onAddAddress,
+  onCancel,
+  onSubmit,
+}) {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
+    defaultValues: {
+      locationId: locations.find((location) => location.isDefault)?._id || "",
+    },
+  });
 
-  const isCancelled = request.status === "cancelled";
-  const isDeclined = request.status === "declined";
+  return (
+    <Modal
+      title="Share your pickup address"
+      description="Your selected partner has accepted the donation request. Choose the saved address where the items can be collected."
+      onClose={onCancel}
+    >
+      {locations.length === 0 ? (
+        <div className="form-prerequisite">
+          <MapPin size={20} />
+          <p>Add a pickup address before sharing it with your community partner.</p>
+          <button className="button button--primary" type="button" onClick={onAddAddress}>
+            Add pickup address
+          </button>
+        </div>
+      ) : (
+        <form className="stacked-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+          <label className="form-field">
+            <span>Pickup address</span>
+            <select {...register("locationId", { required: "Choose a pickup address." })}>
+              <option value="">Choose an address</option>
+              {locations.map((location) => (
+                <option key={location._id} value={location._id}>
+                  {location.label} · {location.city}
+                </option>
+              ))}
+            </select>
+            <FieldError>{errors.locationId?.message}</FieldError>
+          </label>
+          <div className="modal-actions">
+            <button className="button button--quiet" type="button" onClick={onCancel}>
+              Cancel
+            </button>
+            <button className="button button--primary" disabled={isSubmitting}>
+              {isSubmitting ? "Sharing…" : "Share pickup address"}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+function DonationTimeline({ donation, request }) {
+  const isCancelled = request?.status === "cancelled";
+  const isDeclined = request?.status === "declined";
   const isTerminal = isCancelled || isDeclined;
   const progressStatus = isDeclined
     ? "requested"
     : isCancelled
-    ? request.scheduledDate
+    ? request?.scheduledDate
       ? "scheduled"
-      : request.acceptedAt
+      : request?.acceptedAt
         ? "accepted"
         : "requested"
-    : request.status;
+    : request?.status;
   const progressIndex = donationStatuses.indexOf(progressStatus);
   const currentIndex = progressIndex < 0 ? 0 : progressIndex;
 
   return (
     <div className="donation-row__tracking">
-      {isTerminal && (
+      <div className="donation-details">
+        <div>
+          <span className="eyebrow">Pickup address</span>
+          <strong>{donation.location?.label || "Pickup location"}</strong>
+          <p>{getLocationSummary(donation.location) || "Share your pickup address after the partner accepts."}</p>
+        </div>
+        <div>
+          <span className="eyebrow">Items in this donation</span>
+          {donation.items?.length ? (
+            <ul className="donation-details__items">
+              {donation.items.map((item) => (
+                <li key={item._id}>
+                  <span>{item.itemType} · {formatStatus(item.condition)}</span>
+                  <strong>Qty {item.quantity}</strong>
+                </li>
+              ))}
+            </ul>
+          ) : <p>No item details available.</p>}
+        </div>
+        <div>
+          <span className="eyebrow">Preferred pickup</span>
+          <strong>{request?.scheduledDate ? formatDate(request.scheduledDate) : formatDate(request?.preferredDate)}</strong>
+          <p>{request ? formatStatus(request.timeSlot) : "Schedule details unavailable"}</p>
+        </div>
+        {donation.notes && (
+          <div>
+            <span className="eyebrow">Pickup note</span>
+            <p>{donation.notes}</p>
+          </div>
+        )}
+      </div>
+      {!request ? (
+        <p className="donation-tracking__unavailable">Collection tracking is not available for this donation.</p>
+      ) : isTerminal ? (
         <div className={`donation-tracking__cancelled${isDeclined ? " donation-tracking__declined" : ""}`}>
           <strong>{isDeclined ? "Request declined" : "Collection cancelled"}</strong>
           {(isDeclined ? request.declinedAt : request.cancelledAt) && (
@@ -368,7 +501,8 @@ function DonationTimeline({ donation, request }) {
           )}
           {request.statusNote && <p>{request.statusNote}</p>}
         </div>
-      )}
+      ) : null}
+      {request && (
       <ol className="donation-timeline" aria-label="Collection progress">
         {donationStages.map((stage, index) => {
           const reached = index <= currentIndex;
@@ -398,6 +532,7 @@ function DonationTimeline({ donation, request }) {
           );
         })}
       </ol>
+      )}
     </div>
   );
 }
@@ -408,6 +543,7 @@ const DonationRow = memo(function DonationRow({
   onReport,
   onRate,
   onCancel,
+  onProvideLocation,
   cancellingRequestId,
 }) {
   const [trackingExpanded, setTrackingExpanded] = useState(false);
@@ -433,6 +569,15 @@ const DonationRow = memo(function DonationRow({
           <button className="text-button donation-row__report" type="button" onClick={() => onReport(donation)}>
             <Flag size={13} /> Report an issue
           </button>
+          {request?.status === "accepted" && !donation.location && (
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => onProvideLocation(request)}
+            >
+              <MapPin size={13} /> Share pickup address
+            </button>
+          )}
           {canCancel && (
             <button
               className="text-button donation-row__cancel"
@@ -468,6 +613,7 @@ function DonorDashboard({ user }) {
   const [requests, setRequests] = useState([]);
   const [beneficiaries, setBeneficiaries] = useState([]);
   const [locations, setLocations] = useState([]);
+  const [addressPage, setAddressPage] = useState(1);
   const [categories, setCategories] = useState([]);
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -475,6 +621,8 @@ function DonorDashboard({ user }) {
   const [showDonationForm, setShowDonationForm] = useState(false);
   const [showAddressForm, setShowAddressForm] = useState(false);
   const [locationToDelete, setLocationToDelete] = useState(null);
+  const [pickupLocationTarget, setPickupLocationTarget] = useState(null);
+  const [sharingLocationRequestId, setSharingLocationRequestId] = useState("");
   const [workingLocationId, setWorkingLocationId] = useState("");
   const [complaintTarget, setComplaintTarget] = useState(null);
   const [ratingTarget, setRatingTarget] = useState(null);
@@ -483,6 +631,7 @@ function DonorDashboard({ user }) {
   const [exportingHistory, setExportingHistory] = useState(false);
   const [donationSearch, setDonationSearch] = useState("");
   const [donationStatusFilter, setDonationStatusFilter] = useState("all");
+  const [donationPage, setDonationPage] = useState(1);
 
   const loadData = useCallback(async () => {
     try {
@@ -498,6 +647,9 @@ function DonorDashboard({ user }) {
       setRequests(nextRequests);
       setBeneficiaries(nextBeneficiaries);
       setLocations(nextLocations);
+      setAddressPage((currentPage) =>
+        Math.min(currentPage, Math.max(Math.ceil(nextLocations.length / ADDRESS_PAGE_SIZE), 1)),
+      );
       setCategories(nextCategories);
       setComplaints(nextComplaints);
       setError("");
@@ -534,12 +686,33 @@ function DonorDashboard({ user }) {
       const searchableText = [
         donation.beneficiary?.name,
         donation.status,
+        donation.location?.label,
+        getLocationSummary(donation.location),
+        donation.notes,
         ...(donation.items || []).map((item) => item.itemType),
       ].filter(Boolean).join(" ").toLowerCase();
       const matchesSearch = !search || searchableText.includes(search);
       return matchesStatus && matchesSearch;
     });
   }, [donationSearch, donationStatusFilter, donations]);
+  const donationPageCount = Math.ceil(visibleDonations.length / DONATION_PAGE_SIZE);
+  const currentDonationPage = Math.min(donationPage, Math.max(donationPageCount, 1));
+  const paginatedDonations = useMemo(
+    () => visibleDonations.slice(
+      (currentDonationPage - 1) * DONATION_PAGE_SIZE,
+      currentDonationPage * DONATION_PAGE_SIZE,
+    ),
+    [currentDonationPage, visibleDonations],
+  );
+  const addressPageCount = Math.ceil(locations.length / ADDRESS_PAGE_SIZE);
+  const currentAddressPage = Math.min(addressPage, Math.max(addressPageCount, 1));
+  const paginatedLocations = useMemo(
+    () => locations.slice(
+      (currentAddressPage - 1) * ADDRESS_PAGE_SIZE,
+      currentAddressPage * ADDRESS_PAGE_SIZE,
+    ),
+    [currentAddressPage, locations],
+  );
   const openComplaintForm = useCallback((donation) => setComplaintTarget(donation), []);
   const openRatingForm = useCallback((donation) => setRatingTarget(donation), []);
   const exportDonationHistory = useCallback(async () => {
@@ -609,6 +782,28 @@ function DonorDashboard({ user }) {
     }
   }, [refreshData]);
 
+  const sharePickupAddress = useCallback(async (locationId) => {
+    if (!pickupLocationTarget) return;
+
+    setSharingLocationRequestId(pickupLocationTarget._id);
+    try {
+      const updatedRequest = await reuseService.provideCollectionLocation(
+        pickupLocationTarget._id,
+        locationId,
+      );
+      if (!updatedRequest?.donation?.location) {
+        throw new Error("The server did not confirm the pickup address was shared.");
+      }
+      setPickupLocationTarget(null);
+      toast.success("Pickup address shared with your partner.");
+      await refreshData();
+    } catch (requestError) {
+      toast.error(requestError.message || "Could not share your pickup address.");
+    } finally {
+      setSharingLocationRequestId("");
+    }
+  }, [pickupLocationTarget, refreshData]);
+
   const deleteSelectedAddress = useCallback(async () => {
     if (!locationToDelete) return;
     setWorkingLocationId(locationToDelete._id);
@@ -636,16 +831,21 @@ function DonorDashboard({ user }) {
 
   return (
     <DashboardShell user={user}>
-      <main className="dashboard-content">
+      <main className="dashboard-content" id="donor-overview">
         <div className="dashboard-heading">
           <div>
             <span className="eyebrow">Your donor space</span>
             <h1>Good to see you, {user.fullName.split(" ")[0]}.</h1>
             <p>Small things shared can make a meaningful difference.</p>
           </div>
-          <button className="button button--primary" onClick={() => setShowDonationForm(true)}>
-            <Plus size={18} /> Start a donation
-          </button>
+          <div className="dashboard-heading__actions">
+            <button className="button button--outline" onClick={refreshData} disabled={loading}>
+              <RefreshCw size={15} /> Refresh
+            </button>
+            <button className="button button--primary" onClick={() => setShowDonationForm(true)}>
+              <Plus size={18} /> Start a donation
+            </button>
+          </div>
         </div>
 
         <section className="stats-grid" aria-label="Donation summary">
@@ -655,7 +855,7 @@ function DonorDashboard({ user }) {
         </section>
 
         <div className="dashboard-columns">
-          <section className="panel donation-panel">
+          <section className="panel donation-panel" id="donation-history">
             <div className="panel-heading">
               <div><span className="eyebrow">Your activity</span><h2>Donation history</h2></div>
               <div className="donation-history-heading-actions">
@@ -678,13 +878,19 @@ function DonorDashboard({ user }) {
                 <input
                   type="search"
                   value={donationSearch}
-                  onChange={(event) => setDonationSearch(event.target.value)}
+                  onChange={(event) => {
+                    setDonationPage(1);
+                    setDonationSearch(event.target.value);
+                  }}
                   placeholder="Search items or partners"
                 />
               </label>
               <label className="donation-history-filter">
                 <span className="sr-only">Filter donation history by status</span>
-                <select value={donationStatusFilter} onChange={(event) => setDonationStatusFilter(event.target.value)}>
+                <select value={donationStatusFilter} onChange={(event) => {
+                  setDonationPage(1);
+                  setDonationStatusFilter(event.target.value);
+                }}>
                   <option value="all">All statuses</option>
                   <option value="active">In progress</option>
                   {donationStatuses.map((status) => (
@@ -700,8 +906,11 @@ function DonorDashboard({ user }) {
             ) : donations.length === 0 ? (
               <div className="empty-state">
                 <span className="empty-state__icon"><ArrowDownLeft size={22} /></span>
-                <h3>Your next good thing starts here.</h3>
-                <p>List useful items and choose a verified community partner for pickup.</p>
+                <h3>No donations yet.</h3>
+                <blockquote className="donation-empty-quote">
+                  “Every generous journey begins with one useful thing shared.”
+                </blockquote>
+                <p>Choose an item and a verified community partner to start your donation history.</p>
                 <button className="text-button" onClick={() => setShowDonationForm(true)}>Create a donation <ArrowRight size={15} /></button>
               </div>
             ) : visibleDonations.length === 0 ? (
@@ -710,11 +919,12 @@ function DonorDashboard({ user }) {
                 <button className="text-button" onClick={() => {
                   setDonationSearch("");
                   setDonationStatusFilter("all");
+                  setDonationPage(1);
                 }}>Clear filters</button>
               </div>
             ) : (
               <div className="donation-list">
-                {visibleDonations.map((donation) => (
+                {paginatedDonations.map((donation) => (
                   <DonationRow
                     key={donation._id}
                     donation={donation}
@@ -722,10 +932,21 @@ function DonorDashboard({ user }) {
                     onReport={openComplaintForm}
                     onRate={openRatingForm}
                     onCancel={openCancellationConfirmation}
+                    onProvideLocation={setPickupLocationTarget}
                     cancellingRequestId={cancellingRequestId}
                   />
                 ))}
               </div>
+            )}
+            {!loading && !error && visibleDonations.length > 0 && (
+              <Pagination
+                currentPage={currentDonationPage}
+                pageCount={donationPageCount}
+                pageSize={DONATION_PAGE_SIZE}
+                total={visibleDonations.length}
+                label="Donation history"
+                onPageChange={setDonationPage}
+              />
             )}
           </section>
 
@@ -737,17 +958,17 @@ function DonorDashboard({ user }) {
               <p>Your donation goes to a verified partner, and every pickup has a status you can follow.</p>
               <span className="partner-card__foot"><Check size={15} /> Transparent from doorstep onward</span>
             </section>
-            <section className="panel address-panel">
+            <section className="panel address-panel" id="pickup-addresses">
               <div className="panel-heading panel-heading--compact">
                 <div><span className="eyebrow">Collection details</span><h2>Pickup addresses</h2></div>
                 <button className="icon-button icon-button--green" onClick={() => setShowAddressForm(true)} aria-label="Add pickup address"><Plus size={17} /></button>
               </div>
               {locations.length === 0 ? (
                 <p className="address-empty">Add an address to make doorstep pickup easy to schedule.</p>
-              ) : locations.map((location) => (
+              ) : paginatedLocations.map((location) => (
                 <div className="address-item" key={location._id}>
                   <MapPin size={16} />
-                  <div className="address-item__details"><strong>{location.label}</strong><span>{location.addressLine1}, {location.city}, {location.state}</span></div>
+                  <div className="address-item__details"><strong>{location.label}</strong><span>{getLocationSummary(location)}</span></div>
                   <div className="address-item__actions">
                     {location.isDefault ? (
                       <span className="address-default">Default</span>
@@ -772,6 +993,14 @@ function DonorDashboard({ user }) {
                   </div>
                 </div>
               ))}
+              <Pagination
+                currentPage={currentAddressPage}
+                pageCount={addressPageCount}
+                pageSize={ADDRESS_PAGE_SIZE}
+                total={locations.length}
+                label="Pickup addresses"
+                onPageChange={setAddressPage}
+              />
               <button className="text-button address-add" onClick={() => setShowAddressForm(true)}>
                 Add a pickup address <ArrowRight size={15} />
               </button>
@@ -783,7 +1012,6 @@ function DonorDashboard({ user }) {
       {showDonationForm && (
         <DonationForm
           beneficiaries={beneficiaries}
-          locations={locations}
           categories={categories}
           categoriesLoading={loading}
           onCancel={() => setShowDonationForm(false)}
@@ -791,6 +1019,20 @@ function DonorDashboard({ user }) {
             setShowDonationForm(false);
             refreshData();
           }}
+        />
+      )}
+      {pickupLocationTarget && (
+        <PickupLocationForm
+          locations={locations}
+          isSubmitting={sharingLocationRequestId === pickupLocationTarget._id}
+          onAddAddress={() => {
+            setPickupLocationTarget(null);
+            setShowAddressForm(true);
+          }}
+          onCancel={() => {
+            if (!sharingLocationRequestId) setPickupLocationTarget(null);
+          }}
+          onSubmit={({ locationId }) => sharePickupAddress(locationId)}
         />
       )}
       {showAddressForm && (
@@ -883,7 +1125,11 @@ function BeneficiaryOnboarding({ onCreated }) {
 
   const onSubmit = async (values) => {
     try {
-      await reuseService.onboardBeneficiary(values);
+      const { verificationDocument, ...details } = values;
+      await reuseService.onboardBeneficiary({
+        ...details,
+        verificationDocument: verificationDocument?.[0],
+      });
       toast.success("Your profile is submitted for verification.");
       onCreated();
     } catch (error) {
@@ -909,6 +1155,22 @@ function BeneficiaryOnboarding({ onCreated }) {
         </div>
         <label className="form-field"><span>Organization email</span><input type="email" maxLength="254" {...register("email", { required: "Enter an email", pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: "Enter a valid email" } })} /><FieldError>{errors.email?.message}</FieldError></label>
         <label className="form-field"><span>About your work <small>Optional</small></span><textarea rows="3" maxLength="2000" {...register("description")} /></label>
+        <label className="form-field">
+          <span>Registration document</span>
+          <input
+            type="file"
+            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+            {...register("verificationDocument", {
+              required: "Upload an organization registration document.",
+              validate: (files) =>
+                !files?.[0] ||
+                files[0].size <= 5 * 1024 * 1024 ||
+                "The document must be no larger than 5 MB.",
+            })}
+          />
+          <FieldError>{errors.verificationDocument?.message}</FieldError>
+          <small>PDF, JPG, or PNG, up to 5 MB.</small>
+        </label>
         <button className="button button--primary" disabled={isSubmitting}>{isSubmitting ? "Submitting…" : "Submit for verification"}</button>
       </form>
     </section>
@@ -1127,14 +1389,19 @@ function RecipientDashboard({ user }) {
 
   return (
     <DashboardShell user={user}>
-      <main className="dashboard-content">
+      <main className="dashboard-content" id="recipient-overview">
         <div className="dashboard-heading">
           <div><span className="eyebrow">Your partner space</span><h1>Welcome, {user.fullName.split(" ")[0]}.</h1><p>Keep donation handoffs clear and community-centered.</p></div>
-          {beneficiary && (
-            <button className="button button--outline" onClick={() => setEditingBeneficiary(true)}>
-              <Pencil size={16} /> Edit partner profile
+          <div className="dashboard-heading__actions">
+            <button className="button button--outline" onClick={refreshData} disabled={loading}>
+              <RefreshCw size={15} /> Refresh
             </button>
-          )}
+            {beneficiary && (
+              <button className="button button--outline" onClick={() => setEditingBeneficiary(true)}>
+                <Pencil size={16} /> Edit partner profile
+              </button>
+            )}
+          </div>
         </div>
         {error && <div className="inline-error"><p>{error}</p><button className="text-button" onClick={refreshData}>Try again</button></div>}
         {!error && !beneficiary && <BeneficiaryOnboarding onCreated={refreshData} />}
@@ -1149,7 +1416,7 @@ function RecipientDashboard({ user }) {
                   : "Your profile is awaiting review. We’ll update your dashboard when it’s verified."}</p></div>
               <ShieldCheck size={21} />
             </section>
-            <section className="panel requests-panel">
+            <section className="panel requests-panel" id="collection-requests">
               <div className="panel-heading"><div><span className="eyebrow">Doorstep handoffs</span><h2>Collection requests</h2></div><span className="panel-heading__count">{visibleRequests.length} of {requests.length} shown</span></div>
               {requests.length === 0 ? (
                 <div className="empty-state"><span className="empty-state__icon"><Package size={22} /></span><h3>No requests just yet.</h3><p>Verified partner profiles can receive new donations from nearby donors.</p></div>
@@ -1217,13 +1484,27 @@ function RecipientDashboard({ user }) {
                         <div className="request-card__content">
                           <div className="request-card__title"><span className="donation-row__icon"><Package size={19} /></span><div><strong>{request.donation?.items?.map((item) => item.itemType).join(", ") || "Donation request"}</strong><span>From {request.donor?.fullName || "a community donor"}</span></div></div>
                           <div className="request-card__meta"><span><CalendarDays size={15} />{formatDate(request.scheduledDate || request.preferredDate)}</span><span><Clock3 size={15} />{formatStatus(request.timeSlot)}</span><span className={statusClass(request.status)}>{formatStatus(request.status)}</span></div>
+                          {request.donation?.location ? (
+                            <div className="request-card__pickup">
+                              <MapPin size={14} />
+                              <span>
+                                {request.donation.location.label}: {getLocationSummary(request.donation.location)}
+                              </span>
+                            </div>
+                          ) : request.status === "accepted" ? (
+                            <p className="request-card__pickup-pending">
+                              Waiting for the donor to share a pickup address.
+                            </p>
+                          ) : null}
                           {request.donation?._id && (
                             <button className="text-button request-card__report" onClick={() => openComplaintForm(request.donation)}>
                               <Flag size={13} /> Report an issue
                             </button>
                           )}
                         </div>
-                        {(nextStatus === "scheduled" || request.status === "scheduled") && beneficiary.verificationStatus === "verified" && (
+                        {(nextStatus === "scheduled" || request.status === "scheduled") &&
+                          beneficiary.verificationStatus === "verified" &&
+                          request.donation?.location && (
                           <SchedulePickupForm
                             request={request}
                             isWorking={workingId === request._id}
@@ -1301,6 +1582,7 @@ function RecipientDashboard({ user }) {
 function AdminDashboard({ user }) {
   const [summary, setSummary] = useState(null);
   const [beneficiaries, setBeneficiaries] = useState([]);
+  const [verificationPage, setVerificationPage] = useState(1);
   const [donations, setDonations] = useState([]);
   const [categories, setCategories] = useState([]);
   const [complaints, setComplaints] = useState([]);
@@ -1308,6 +1590,7 @@ function AdminDashboard({ user }) {
   const [error, setError] = useState("");
   const [workingId, setWorkingId] = useState("");
   const [reviewTarget, setReviewTarget] = useState(null);
+  const [documentLoadingId, setDocumentLoadingId] = useState("");
   const [exportingReport, setExportingReport] = useState(false);
   const {
     register,
@@ -1352,6 +1635,18 @@ function AdminDashboard({ user }) {
     () => beneficiaries.filter((beneficiary) => beneficiary.verificationStatus === "pending"),
     [beneficiaries],
   );
+  const verificationPageCount = Math.ceil(pendingBeneficiaries.length / VERIFICATION_PAGE_SIZE);
+  const currentVerificationPage = Math.min(
+    verificationPage,
+    Math.max(verificationPageCount, 1),
+  );
+  const paginatedBeneficiaries = useMemo(
+    () => pendingBeneficiaries.slice(
+      (currentVerificationPage - 1) * VERIFICATION_PAGE_SIZE,
+      currentVerificationPage * VERIFICATION_PAGE_SIZE,
+    ),
+    [currentVerificationPage, pendingBeneficiaries],
+  );
   const saveCategoryInList = useCallback((savedCategory) => {
     setCategories((current) => {
       const exists = current.some((category) => category._id === savedCategory._id);
@@ -1359,6 +1654,9 @@ function AdminDashboard({ user }) {
         ? current.map((category) => category._id === savedCategory._id ? savedCategory : category)
         : [...current, savedCategory];
     });
+  }, []);
+  const deleteCategoryFromList = useCallback((categoryId) => {
+    setCategories((current) => current.filter((category) => category._id !== categoryId));
   }, []);
   const saveComplaintInList = useCallback((savedComplaint) => {
     setComplaints((current) =>
@@ -1406,6 +1704,26 @@ function AdminDashboard({ user }) {
       await applyReview(reviewTarget, "rejected", note.trim());
     }
   };
+  const openVerificationDocument = useCallback(async (beneficiary) => {
+    const documentWindow = window.open("about:blank", "_blank");
+    if (!documentWindow) {
+      toast.error("Allow popups to open the verification document.");
+      return;
+    }
+
+    documentWindow.opener = null;
+    setDocumentLoadingId(beneficiary._id);
+    try {
+      const url = await reuseService.getAdminBeneficiaryDocumentUrl(beneficiary._id);
+      if (!url) throw new Error("The server did not provide a document link.");
+      documentWindow.location.replace(url);
+    } catch (requestError) {
+      documentWindow.close();
+      toast.error(requestError.message || "Could not open the verification document.");
+    } finally {
+      setDocumentLoadingId("");
+    }
+  }, []);
   const exportDonationReport = useCallback(async () => {
     setExportingReport(true);
     try {
@@ -1420,7 +1738,7 @@ function AdminDashboard({ user }) {
 
   return (
     <DashboardShell user={user}>
-      <main className="dashboard-content">
+      <main className="dashboard-content" id="admin-overview">
         <div className="dashboard-heading">
           <div>
             <span className="eyebrow">Platform oversight</span>
@@ -1446,6 +1764,7 @@ function AdminDashboard({ user }) {
               <StatCard icon={Users} label="Registered donors" value={summary.donorCount} note="Active accounts" tone="blue" />
               <StatCard icon={Building2} label="Community partners" value={summary.partnerCount} note="Active profiles" tone="sage" />
               <StatCard icon={ShieldCheck} label="Awaiting verification" value={summary.pendingPartnerCount} note="Needs review" tone="peach" />
+              <StatCard icon={Clock3} label="Donations collected" value={summary.collectedDonationCount} note="Doorstep handoffs" tone="blue" />
               <StatCard icon={Package} label="Donations distributed" value={summary.distributedDonationCount} note={`of ${summary.donationCount} total`} tone="sage" />
             </section>
             <section className="admin-report-grid" aria-label="Impact indicators">
@@ -1467,7 +1786,7 @@ function AdminDashboard({ user }) {
               </article>
             </section>
             <div className="admin-panels-grid">
-              <section className="panel admin-section">
+              <section className="panel admin-section" id="admin-verification">
                 <div className="panel-heading">
                   <div><span className="eyebrow">Partner onboarding</span><h2>Verification queue</h2></div>
                   <span className="panel-heading__count">{pendingBeneficiaries.length} pending</span>
@@ -1480,7 +1799,7 @@ function AdminDashboard({ user }) {
                   </div>
                 ) : (
                   <div className="admin-review-list">
-                    {pendingBeneficiaries.map((beneficiary) => (
+                    {paginatedBeneficiaries.map((beneficiary) => (
                       <article className="admin-review-card" key={beneficiary._id}>
                         <div className="admin-review-card__header">
                           <span className="donation-row__icon"><Building2 size={18} /></span>
@@ -1489,10 +1808,28 @@ function AdminDashboard({ user }) {
                         </div>
                         <p>{beneficiary.description || "No organization description provided."}</p>
                         <div className="admin-review-card__contact">
-                          <span>{beneficiary.contactName}</span>
-                          <span>{beneficiary.email}</span>
+                          <span>Account: {beneficiary.user?.fullName || "Partner account"} · {beneficiary.user?.email}</span>
+                          <span>Contact: {beneficiary.contactName} · {beneficiary.phone}</span>
+                          <span>Organization email: {beneficiary.email}</span>
                           {beneficiary.registrationNumber && <span>Registration {beneficiary.registrationNumber}</span>}
                         </div>
+                        {beneficiary.verificationDocument?.publicId ? (
+                          <button
+                            className="button button--small button--outline"
+                            type="button"
+                            onClick={() => openVerificationDocument(beneficiary)}
+                            disabled={documentLoadingId === beneficiary._id}
+                          >
+                            <FileText size={14} />
+                            {documentLoadingId === beneficiary._id
+                              ? "Opening document…"
+                              : "View registration document"}
+                          </button>
+                        ) : (
+                          <span className="admin-review-card__document-missing">
+                            No verification document on file
+                          </span>
+                        )}
                         <div className="admin-review-card__actions">
                           <button
                             className="button button--small button--outline"
@@ -1513,8 +1850,16 @@ function AdminDashboard({ user }) {
                     ))}
                   </div>
                 )}
+                <Pagination
+                  currentPage={currentVerificationPage}
+                  pageCount={verificationPageCount}
+                  pageSize={VERIFICATION_PAGE_SIZE}
+                  total={pendingBeneficiaries.length}
+                  label="Verification queue"
+                  onPageChange={setVerificationPage}
+                />
               </section>
-              <section className="panel admin-section">
+              <section className="panel admin-section" id="admin-donations">
                 <div className="panel-heading">
                   <div><span className="eyebrow">Latest activity</span><h2>Recent donations</h2></div>
                   <div className="admin-donations__toolbar">
@@ -1550,7 +1895,11 @@ function AdminDashboard({ user }) {
                 )}
               </section>
             </div>
-            <CategoryManager categories={categories} onSaved={saveCategoryInList} />
+            <CategoryManager
+              categories={categories}
+              onSaved={saveCategoryInList}
+              onDeleted={deleteCategoryFromList}
+            />
             <ComplaintQueue
               complaints={complaints}
               loading={loading}

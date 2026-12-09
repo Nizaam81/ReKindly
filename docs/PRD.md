@@ -30,7 +30,9 @@ for each deployment environment.
 | Public visitor | Browse active verified partners and public reviews; view aggregate community impact; register or sign in. |
 
 Admin access is provisioned through the backend seed script or an authorized
-database operation; public registration cannot create an admin account.
+database operation. Admin records use the shared User model with
+`role: "admin"` and `isAdmin: true`; passwords remain scrypt hashes. Public
+registration cannot create or promote an admin account.
 
 ## Primary workflows
 
@@ -138,8 +140,10 @@ shown in donation tracking; this is not a WebSocket-based real-time feed.
 - Passwords are stored as scrypt hashes. Login and registration issue
   seven-day HS256 JWTs; MongoDB stores their hashes in revocable sessions.
   Requests load the current user and role from MongoDB rather than trusting a
-  role claim in the token. The frontend persists the bearer token in
-  `localStorage` and sends it in the `Authorization` header.
+  role claim in the token. Admin sign-in uses a separate login endpoint and
+  requires both the admin role and `isAdmin` flag. The frontend persists each
+  tab's bearer token in `sessionStorage` and sends it in the `Authorization`
+  header.
 - A success response has the form `{ "success": true, "data": ... }`.
   Errors use `{ "success": false, "message": "..." }`, with validation details
   where applicable.
@@ -148,7 +152,7 @@ shown in donation tracking; this is not a WebSocket-based real-time feed.
 
 | Prefix | Purpose |
 | --- | --- |
-| `/api/v1/auth` | Registration, login, current account, profile, logout. |
+| `/api/v1/auth` | Registration, donor/recipient login, admin login, current account, profile, logout. |
 | `/api/v1/beneficiaries` | Verified partner directory, onboarding, profile, public reviews, admin verification. |
 | `/api/v1/donations` | Donation history, creation, collection requests, status changes, donor reviews. |
 | `/api/v1/locations` | Authenticated pickup-address management. |

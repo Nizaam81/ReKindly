@@ -20,6 +20,7 @@ const userSchema = new mongoose.Schema(
       required: true,
       default: "donor",
     },
+    isAdmin: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true },

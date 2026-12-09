@@ -16,6 +16,9 @@ export default function ProtectedRoute({
   if (!allowedRoles.includes(user.role)) {
     return <Navigate to="/not-found" replace />;
   }
+  if (user.role === "admin" && user.isAdmin !== true) {
+    return <Navigate to="/admin/login" replace />;
+  }
 
   return <Outlet />;
 }

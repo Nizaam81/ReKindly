@@ -40,6 +40,7 @@ export default function LandingPage() {
             <a href="#how-it-works">How it works</a>
             <a href="#our-promise">Our promise</a>
             <Link to="/partners">Community partners</Link>
+            <Link to="/ngo/login">NGO portal</Link>
           </nav>
           <div className="site-header__actions">
             <Link className="button button--quiet" to="/auth?mode=login">
@@ -68,6 +69,9 @@ export default function LandingPage() {
               </Link>
               <Link className="text-link" to="/partners">
                 Explore verified partners <ArrowRight size={16} />
+              </Link>
+              <Link className="text-link" to="/ngo/register">
+                Register your NGO <ArrowRight size={16} />
               </Link>
             </div>
             <div className="hero__trust">

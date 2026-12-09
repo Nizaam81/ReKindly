@@ -1,13 +1,29 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import * as authService from "../services/authService.js";
 
-const storage = typeof window === "undefined" ? null : window.localStorage;
+const storage = typeof window === "undefined" ? null : window.sessionStorage;
 
 export const loginUser = createAsyncThunk(
   "auth/login",
   async (credentials, { rejectWithValue }) => {
     try {
       const session = await authService.login(credentials);
+      storage?.setItem("reuseconnect_token", session.token);
+      return session;
+    } catch (error) {
+      return rejectWithValue({ message: error.message, status: error.status });
+    }
+  },
+);
+
+export const adminLoginUser = createAsyncThunk(
+  "auth/adminLogin",
+  async (credentials, { rejectWithValue }) => {
+    try {
+      const session = await authService.adminLogin(credentials);
+      if (session.user?.role !== "admin" || session.user.isAdmin !== true) {
+        throw new Error("This account does not have administrator access.");
+      }
       storage?.setItem("reuseconnect_token", session.token);
       return session;
     } catch (error) {
@@ -88,6 +104,17 @@ const authSlice = createSlice({
         state.status = "idle";
       })
       .addCase(loginUser.rejected, (state) => {
+        state.status = "idle";
+      })
+      .addCase(adminLoginUser.pending, (state) => {
+        state.status = "loading";
+      })
+      .addCase(adminLoginUser.fulfilled, (state, action) => {
+        state.user = action.payload.user;
+        state.token = action.payload.token;
+        state.status = "idle";
+      })
+      .addCase(adminLoginUser.rejected, (state) => {
         state.status = "idle";
       })
       .addCase(registerUser.pending, (state) => {

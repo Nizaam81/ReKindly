@@ -4,6 +4,7 @@ import {
   getDonation,
   listCollectionRequests,
   listDonations,
+  provideCollectionLocation,
   submitDonationReview,
   updateCollectionStatus,
 } from "../controllers/donationController.js";
@@ -12,6 +13,7 @@ import validate from "../middleware/validate.js";
 import validateObjectId from "../middleware/validateObjectId.js";
 import {
   validateCollectionUpdate,
+  validateCollectionLocation,
   validateDonation,
   validateDonationReview,
 } from "../validations/apiValidators.js";
@@ -27,6 +29,13 @@ router.post(
 );
 router.get("/", listDonations);
 router.get("/collections", listCollectionRequests);
+router.patch(
+  "/collections/:id/location",
+  requireRole("donor"),
+  validateObjectId("id"),
+  validate(validateCollectionLocation),
+  provideCollectionLocation,
+);
 router.patch(
   "/collections/:id/status",
   validateObjectId("id"),

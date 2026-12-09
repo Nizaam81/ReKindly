@@ -48,6 +48,10 @@ const seedAdmin = async () => {
     if (existingAdmin.role !== "admin") {
       throw new Error("ADMIN_EMAIL already belongs to a non-admin account.");
     }
+    if (!existingAdmin.isAdmin) {
+      existingAdmin.isAdmin = true;
+      await existingAdmin.save();
+    }
     console.info("Configured admin account already exists; its password was not changed.");
     return;
   }
@@ -56,6 +60,7 @@ const seedAdmin = async () => {
     fullName: process.env.ADMIN_NAME || "Rekindly Admin",
     email,
     role: "admin",
+    isAdmin: true,
     passwordHash: await hashPassword(password),
   });
   console.info("Admin account created.");

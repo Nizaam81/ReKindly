@@ -1,4 +1,5 @@
 import Category from "../models/Category.js";
+import Item from "../models/Item.js";
 import httpError from "../utils/httpError.js";
 
 const duplicateCategoryError = (error) => {
@@ -50,4 +51,21 @@ export const updateCategory = async (req, res) => {
   }
 
   res.json({ success: true, data: { category } });
+};
+
+export const deleteCategory = async (req, res) => {
+  const category = await Category.findById(req.params.id);
+  if (!category) {
+    throw httpError(404, "Category not found");
+  }
+
+  if (await Item.exists({ category: category.slug })) {
+    throw httpError(
+      409,
+      "This category is used by existing donations and cannot be deleted. Deactivate it instead.",
+    );
+  }
+
+  await category.deleteOne();
+  res.json({ success: true, message: "Category deleted." });
 };

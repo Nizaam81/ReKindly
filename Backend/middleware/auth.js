@@ -43,7 +43,10 @@ export const requireAuth = async (req, res, next) => {
 };
 
 export const requireRole = (...roles) => (req, res, next) => {
-  if (!req.user || !roles.includes(req.user.role)) {
+  const isAllowedRole = req.user && roles.includes(req.user.role);
+  const adminFlagIsValid =
+    req.user?.role !== "admin" || !roles.includes("admin") || req.user.isAdmin === true;
+  if (!isAllowedRole || !adminFlagIsValid) {
     return next(httpError(403, "You do not have permission to perform this action"));
   }
 

@@ -6,15 +6,18 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import Brand from "../components/Brand.jsx";
 import { authRules } from "../validations/authRules.js";
-import { loginUser, registerUser } from "../app/authSlice.js";
+import { loginUser, registerUser, signOut } from "../app/authSlice.js";
 
 function FieldError({ children }) {
   return children ? <span className="field-error">{children}</span> : null;
 }
 
-export default function AuthPage() {
+export default function AuthPage({ partnerOnly = false, initialMode = "register" }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const mode = searchParams.get("mode") === "login" ? "login" : "register";
+  const requestedMode = searchParams.get("mode");
+  const mode = requestedMode === "login" || requestedMode === "register"
+    ? requestedMode
+    : initialMode;
   const isLogin = mode === "login";
   const [showPassword, setShowPassword] = useState(false);
   const dispatch = useDispatch();
@@ -24,15 +27,15 @@ export default function AuthPage() {
     register: registerField,
     handleSubmit,
     formState: { errors },
-  } = useForm({ defaultValues: { role: "donor" } });
+  } = useForm({ defaultValues: { role: partnerOnly ? "recipient" : "donor" } });
 
   useEffect(() => {
-    if (user) {
+    if (user && (!partnerOnly || user.role === "recipient")) {
       navigate("/dashboard", { replace: true });
     }
-  }, [navigate, user]);
+  }, [navigate, partnerOnly, user]);
 
-  if (user) {
+  if (user && (!partnerOnly || user.role === "recipient")) {
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -42,12 +45,23 @@ export default function AuthPage() {
       : dispatch(registerUser(values));
 
     try {
-      await action.unwrap();
+      const session = await action.unwrap();
+      if (partnerOnly && isLogin && session.user?.role !== "recipient") {
+        await dispatch(signOut());
+        throw new Error("Use an NGO partner account to sign in here.");
+      }
       toast.success(isLogin ? "Welcome back!" : "Your Rekindly account is ready.");
       navigate("/dashboard", { replace: true });
     } catch (error) {
       toast.error(error?.errors?.[0] || error?.message || "We couldn’t complete that request.");
     }
+  };
+  const switchMode = (nextMode) => {
+    if (partnerOnly) {
+      navigate(nextMode === "login" ? "/ngo/login" : "/ngo/register");
+      return;
+    }
+    setSearchParams({ mode: nextMode });
   };
 
   return (
@@ -59,17 +73,25 @@ export default function AuthPage() {
         </header>
         <div className="auth-form-wrap">
           <div className="auth-intro">
-            <span className="eyebrow">{isLogin ? "Your reuse circle" : "A little good goes a long way"}</span>
-            <h1>{isLogin ? "Welcome back." : "Let’s pass it on."}</h1>
+            <span className="eyebrow">{partnerOnly
+              ? "Community partner portal"
+              : isLogin ? "Your reuse circle" : "A little good goes a long way"}</span>
+            <h1>{partnerOnly
+              ? isLogin ? "NGO sign in." : "Register your NGO."
+              : isLogin ? "Welcome back." : "Let’s pass it on."}</h1>
             <p>{isLogin
-              ? "Sign in to pick up where your good work left off."
-              : "Create an account to connect useful things with people who need them."}</p>
+              ? partnerOnly
+                ? "Sign in to manage your organization and donation requests."
+                : "Sign in to pick up where your good work left off."
+              : partnerOnly
+                ? "Create a partner account, then submit your organization details and registration document for review."
+                : "Create an account to connect useful things with people who need them."}</p>
           </div>
 
           <div className="auth-tabs" role="tablist" aria-label="Account action">
             <button
               className={!isLogin ? "is-active" : ""}
-              onClick={() => setSearchParams({ mode: "register" })}
+              onClick={() => switchMode("register")}
               role="tab"
               aria-selected={!isLogin}
               type="button"
@@ -78,7 +100,7 @@ export default function AuthPage() {
             </button>
             <button
               className={isLogin ? "is-active" : ""}
-              onClick={() => setSearchParams({ mode: "login" })}
+              onClick={() => switchMode("login")}
               role="tab"
               aria-selected={isLogin}
               type="button"
@@ -99,13 +121,17 @@ export default function AuthPage() {
                   />
                   <FieldError>{errors.fullName?.message}</FieldError>
                 </label>
-                <label className="form-field">
-                  <span>I’m here as a</span>
-                  <select {...registerField("role")}>
-                    <option value="donor">Donor — I have useful things to share</option>
-                    <option value="recipient">Community partner — I receive donations</option>
-                  </select>
-                </label>
+                {partnerOnly ? (
+                  <input type="hidden" {...registerField("role")} />
+                ) : (
+                  <label className="form-field">
+                    <span>I’m here as a</span>
+                    <select {...registerField("role")}>
+                      <option value="donor">Donor — I have useful things to share</option>
+                      <option value="recipient">Community partner — I receive donations</option>
+                    </select>
+                  </label>
+                )}
               </>
             )}
 
@@ -155,6 +181,9 @@ export default function AuthPage() {
 
           <p className="auth-terms">
             By continuing, you agree to use Rekindly for community reuse—not resale.
+          </p>
+          <p className="auth-terms auth-admin-link">
+            <Link to="/admin/login">Administrator sign in</Link>
           </p>
         </div>
       </div>

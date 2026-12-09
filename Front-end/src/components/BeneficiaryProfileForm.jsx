@@ -22,7 +22,11 @@ export default function BeneficiaryProfileForm({ beneficiary, onCancel, onSaved 
 
   const saveProfile = async (values) => {
     try {
-      const result = await reuseService.updateMyBeneficiary(values);
+      const { verificationDocument, ...details } = values;
+      const result = await reuseService.updateMyBeneficiary({
+        ...details,
+        verificationDocument: verificationDocument?.[0],
+      });
       toast.success(
         result.resubmittedForReview
           ? "Profile saved and sent for verification."
@@ -99,6 +103,18 @@ export default function BeneficiaryProfileForm({ beneficiary, onCancel, onSaved 
         <label className="form-field">
           <span>About your work <small>Optional</small></span>
           <textarea rows="3" maxLength="2000" {...register("description")} />
+        </label>
+        <label className="form-field">
+          <span>Verification document <small>Optional replacement</small></span>
+          <input
+            type="file"
+            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+            {...register("verificationDocument")}
+          />
+          {beneficiary.verificationDocument?.originalName && (
+            <small>Current document: {beneficiary.verificationDocument.originalName}</small>
+          )}
+          <small>PDF, JPG, or PNG, up to 5 MB.</small>
         </label>
         <div className="modal-actions">
           <button className="button button--quiet" type="button" onClick={onCancel}>Cancel</button>

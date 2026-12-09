@@ -3,8 +3,10 @@ import {
   getDashboardSummary,
   listAdminBeneficiaries,
 } from "../controllers/adminController.js";
+import { getBeneficiaryDocumentUrl } from "../controllers/beneficiaryController.js";
 import {
   createCategory,
+  deleteCategory,
   listAdminCategories,
   updateCategory,
 } from "../controllers/categoryController.js";
@@ -26,6 +28,11 @@ const router = Router();
 router.use(requireAuth, requireRole("admin"));
 router.get("/dashboard", getDashboardSummary);
 router.get("/beneficiaries", listAdminBeneficiaries);
+router.get(
+  "/beneficiaries/:id/verification-document",
+  validateObjectId("id"),
+  getBeneficiaryDocumentUrl,
+);
 router.get("/categories", listAdminCategories);
 router.post("/categories", validate(validateCategory), createCategory);
 router.patch(
@@ -34,6 +41,7 @@ router.patch(
   validate(validateCategoryUpdate),
   updateCategory,
 );
+router.delete("/categories/:id", validateObjectId("id"), deleteCategory);
 router.get("/complaints", listAdminComplaints);
 router.patch(
   "/complaints/:id",

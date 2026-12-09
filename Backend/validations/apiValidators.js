@@ -162,9 +162,6 @@ export const validateDonation = (body) => {
   if (!objectIdPattern.test(body.beneficiaryId || "")) {
     errors.push("A valid beneficiaryId is required");
   }
-  if (!objectIdPattern.test(body.locationId || "")) {
-    errors.push("A valid locationId is required");
-  }
   const date = new Date(body.preferredDate);
   if (!body.preferredDate || Number.isNaN(date.valueOf()) || date <= new Date()) {
     errors.push("Preferred pickup date must be in the future");
@@ -206,6 +203,14 @@ export const validateDonation = (body) => {
   }
   if (body.notes !== undefined && typeof body.notes !== "string") {
     errors.push("Notes must be a string");
+  }
+  return errors;
+};
+
+export const validateCollectionLocation = (body) => {
+  const errors = [];
+  if (!objectIdPattern.test(body.locationId || "")) {
+    errors.push("A valid locationId is required");
   }
   return errors;
 };
@@ -348,6 +353,29 @@ export const validateComplaintReview = (body) => {
     !isString(body.adminNote)
   ) {
     errors.push("Add a note when closing an issue report");
+  }
+  return errors;
+};
+
+export const validateBeneficiaryReview = (body) => {
+  const errors = [];
+  for (const field of Object.keys(body)) {
+    if (!["status", "note"].includes(field)) {
+      errors.push(`${field} cannot be submitted with a partner review`);
+    }
+  }
+  if (!["verified", "rejected"].includes(body.status)) {
+    errors.push("Status must be verified or rejected");
+  }
+  if (body.note !== undefined) {
+    if (typeof body.note !== "string") {
+      errors.push("Verification note must be a string");
+    } else if (body.note.length > 1000) {
+      errors.push("Verification note must be at most 1000 characters");
+    }
+  }
+  if (body.status === "rejected" && !isString(body.note)) {
+    errors.push("Add a note when rejecting a partner application");
   }
   return errors;
 };

@@ -32,7 +32,6 @@ const donationSchema = new mongoose.Schema(
     location: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Location",
-      required: true,
     },
     items: [{ type: mongoose.Schema.Types.ObjectId, ref: "Item" }],
     review: { type: donationReviewSchema, default: undefined },

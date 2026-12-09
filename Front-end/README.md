@@ -24,5 +24,9 @@ the frontend source.
 - `src/validations/` contains React Hook Form rules.
 - `src/utils/` contains formatting helpers.
 
-The API client reads `VITE_API_BASE_URL` and sends the current session token as
-a bearer token. Donor and recipient workflows use the `/api/v1` backend.
+The API client reads `VITE_API_BASE_URL` and sends the current tab's session
+token as a bearer token. Tokens are stored in tab-scoped `sessionStorage`, so
+signing into different roles in separate tabs does not overwrite the other
+tab's session. Donor and recipient workflows use the `/api/v1` backend.
+Administrators can sign in at `/admin/login`; the backend only accepts
+accounts provisioned with the admin role and flag.

@@ -10,6 +10,11 @@ export const login = async (credentials) => {
   return response.data;
 };
 
+export const adminLogin = async (credentials) => {
+  const response = await postJson("/auth/admin/login", credentials);
+  return response.data;
+};
+
 export const getCurrentUser = async () => {
   const response = await apiRequest("/auth/me");
   return response.data;

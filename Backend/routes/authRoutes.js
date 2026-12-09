@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  adminLogin,
   getCurrentUser,
   login,
   logout,
@@ -18,6 +19,7 @@ const router = Router();
 
 router.post("/register", validate(validateRegistration), register);
 router.post("/login", validate(validateLogin), login);
+router.post("/admin/login", validate(validateLogin), adminLogin);
 router.get("/me", requireAuth, getCurrentUser);
 router.patch("/profile", requireAuth, validate(validateProfileUpdate), updateMyProfile);
 router.post("/logout", requireAuth, logout);

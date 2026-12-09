@@ -1,8 +1,19 @@
 import Beneficiary from "../models/Beneficiary.js";
 import Donation from "../models/Donation.js";
 import User from "../models/User.js";
+import {
+  createVerificationDocumentUrl,
+  deleteVerificationDocument,
+  uploadVerificationDocument,
+} from "../config/cloudinary.js";
 import httpError from "../utils/httpError.js";
 import { createNotificationBatch } from "../utils/notificationEvents.js";
+
+const getDocumentDetails = (upload, file) => ({
+  ...upload,
+  originalName: file.originalname.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 255),
+  uploadedAt: new Date(),
+});
 
 export const onboardBeneficiary = async (req, res) => {
   const existing = await Beneficiary.exists({ user: req.user._id });
@@ -11,11 +22,27 @@ export const onboardBeneficiary = async (req, res) => {
   }
 
   const admins = await User.find({ role: "admin", isActive: true }).select("_id");
-  const beneficiary = await Beneficiary.create({
-    ...req.body,
-    user: req.user._id,
-    verificationStatus: "pending",
-  });
+  const uploadedDocument = await uploadVerificationDocument(req.file);
+  const verificationDocument = getDocumentDetails(uploadedDocument, req.file);
+  let beneficiary;
+  try {
+    beneficiary = await Beneficiary.create({
+      ...req.body,
+      user: req.user._id,
+      verificationDocument,
+      verificationStatus: "pending",
+    });
+  } catch (error) {
+    try {
+      await deleteVerificationDocument(verificationDocument.publicId);
+    } catch (cleanupError) {
+      throw new AggregateError(
+        [error, cleanupError],
+        "Partner onboarding failed and the uploaded document could not be removed",
+      );
+    }
+    throw error;
+  }
 
   try {
     await createNotificationBatch(
@@ -29,12 +56,17 @@ export const onboardBeneficiary = async (req, res) => {
       })),
     );
   } catch (error) {
-    try {
-      await Beneficiary.deleteOne({ _id: beneficiary._id });
-    } catch (cleanupError) {
+    const cleanupResults = await Promise.allSettled([
+      Beneficiary.deleteOne({ _id: beneficiary._id }),
+      deleteVerificationDocument(verificationDocument.publicId),
+    ]);
+    const cleanupErrors = cleanupResults
+      .filter((result) => result.status === "rejected")
+      .map((result) => result.reason);
+    if (cleanupErrors.length > 0) {
       throw new AggregateError(
-        [error, cleanupError],
-        "Partner onboarding failed and the new profile could not be removed",
+        [error, ...cleanupErrors],
+        "Partner onboarding failed and cleanup was incomplete",
       );
     }
     throw error;
@@ -142,7 +174,7 @@ export const updateMyBeneficiary = async (req, res) => {
   const hasChanges = profileFields.some(
     (field) => (beneficiary[field] || "") !== (updates[field] || ""),
   );
-  if (!hasChanges) {
+  if (!hasChanges && !req.file) {
     return res.json({
       success: true,
       data: { beneficiary, resubmittedForReview: false },
@@ -150,16 +182,35 @@ export const updateMyBeneficiary = async (req, res) => {
   }
 
   const admins = await User.find({ role: "admin", isActive: true }).select("_id");
+  const uploadedDocument = req.file
+    ? getDocumentDetails(await uploadVerificationDocument(req.file), req.file)
+    : undefined;
   const previousState = Object.fromEntries([
     ...profileFields.map((field) => [field, beneficiary[field]]),
     ["verificationStatus", beneficiary.verificationStatus],
     ["verificationNote", beneficiary.verificationNote],
+    ["verificationDocument", beneficiary.verificationDocument],
   ]);
   Object.assign(beneficiary, updates, {
     verificationStatus: "pending",
     verificationNote: "",
+    ...(uploadedDocument && { verificationDocument: uploadedDocument }),
   });
-  await beneficiary.save();
+  try {
+    await beneficiary.save();
+  } catch (error) {
+    if (uploadedDocument) {
+      try {
+        await deleteVerificationDocument(uploadedDocument.publicId);
+      } catch (cleanupError) {
+        throw new AggregateError(
+          [error, cleanupError],
+          "Partner profile update failed and the uploaded document could not be removed",
+        );
+      }
+    }
+    throw error;
+  }
 
   try {
     await createNotificationBatch(
@@ -174,21 +225,47 @@ export const updateMyBeneficiary = async (req, res) => {
     );
   } catch (error) {
     Object.assign(beneficiary, previousState);
-    try {
-      await beneficiary.save();
-    } catch (rollbackError) {
+    const rollbackResults = await Promise.allSettled([
+      beneficiary.save(),
+      uploadedDocument
+        ? deleteVerificationDocument(uploadedDocument.publicId)
+        : Promise.resolve(),
+    ]);
+    const rollbackErrors = rollbackResults
+      .filter((result) => result.status === "rejected")
+      .map((result) => result.reason);
+    if (rollbackErrors.length > 0) {
       throw new AggregateError(
-        [error, rollbackError],
-        "Partner profile update failed and could not be rolled back",
+        [error, ...rollbackErrors],
+        "Partner profile update failed and rollback was incomplete",
       );
     }
     throw error;
+  }
+
+  if (uploadedDocument && previousState.verificationDocument?.publicId) {
+    try {
+      await deleteVerificationDocument(previousState.verificationDocument.publicId);
+    } catch (error) {
+      console.error("Could not remove the replaced partner verification document:", error);
+    }
   }
 
   res.json({
     success: true,
     data: { beneficiary, resubmittedForReview: true },
   });
+};
+
+export const getBeneficiaryDocumentUrl = async (req, res) => {
+  const beneficiary = await Beneficiary.findById(req.params.id)
+    .select("verificationDocument");
+  if (!beneficiary?.verificationDocument?.publicId) {
+    throw httpError(404, "Verification document not found");
+  }
+
+  const url = createVerificationDocumentUrl(beneficiary.verificationDocument);
+  res.json({ success: true, data: { url } });
 };
 
 export const reviewBeneficiary = async (req, res) => {
@@ -199,6 +276,10 @@ export const reviewBeneficiary = async (req, res) => {
   if (note !== undefined && typeof note !== "string") {
     throw httpError(400, "Verification note must be a string");
   }
+  const normalizedNote = note?.trim();
+  if (status === "rejected" && !normalizedNote) {
+    throw httpError(400, "Add a note when rejecting a partner application");
+  }
 
   const beneficiary = await Beneficiary.findById(req.params.id);
   if (!beneficiary) {
@@ -208,11 +289,11 @@ export const reviewBeneficiary = async (req, res) => {
   const previousStatus = beneficiary.verificationStatus;
   const previousNote = beneficiary.verificationNote;
   beneficiary.verificationStatus = status;
-  beneficiary.verificationNote = note;
+  beneficiary.verificationNote = normalizedNote;
   await beneficiary.save();
 
-  const rejectionMessage = note
-    ? `Your partner application was not approved: ${note.slice(0, 440)}`
+  const rejectionMessage = normalizedNote
+    ? `Your partner application was not approved: ${normalizedNote.slice(0, 440)}`
     : "Your partner application was not approved. Please update your profile and contact support for guidance.";
   try {
     await createNotificationBatch([

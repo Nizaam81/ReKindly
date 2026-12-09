@@ -15,10 +15,12 @@ export const apiRequest = async (path, options = {}) => {
   const token =
     typeof window === "undefined"
       ? null
-      : window.localStorage.getItem("reuseconnect_token");
+      : window.sessionStorage.getItem("reuseconnect_token");
   const headers = new Headers(options.headers || {});
   headers.set("Accept", "application/json");
-  if (options.body !== undefined) {
+  const isFormData =
+    typeof FormData !== "undefined" && options.body instanceof FormData;
+  if (options.body !== undefined && !isFormData) {
     headers.set("Content-Type", "application/json");
   }
   if (token) {
@@ -67,5 +69,11 @@ export const apiRequest = async (path, options = {}) => {
 export const postJson = (path, body) =>
   apiRequest(path, { method: "POST", body: JSON.stringify(body) });
 
+export const postForm = (path, body) =>
+  apiRequest(path, { method: "POST", body });
+
 export const patchJson = (path, body) =>
   apiRequest(path, { method: "PATCH", body: JSON.stringify(body) });
+
+export const patchForm = (path, body) =>
+  apiRequest(path, { method: "PATCH", body });

@@ -86,7 +86,7 @@ export default function ComplaintQueue({ complaints, loading, onSaved }) {
 
   return (
     <>
-      <section className="panel admin-section complaint-queue">
+      <section className="panel admin-section complaint-queue" id="admin-issues">
         <div className="panel-heading">
           <div><span className="eyebrow">Platform oversight</span><h2>Issue reports</h2></div>
           <label className="complaint-queue__filter">

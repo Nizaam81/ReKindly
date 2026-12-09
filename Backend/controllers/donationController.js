@@ -57,18 +57,9 @@ export const createDonation = async (req, res) => {
     throw httpError(404, "Verified beneficiary not found");
   }
 
-  const location = await Location.findOne({
-    _id: req.body.locationId,
-    owner: req.user._id,
-  });
-  if (!location) {
-    throw httpError(404, "Pickup location not found");
-  }
-
   const donation = await Donation.create({
     donor: req.user._id,
     beneficiary: beneficiary._id,
-    location: location._id,
     notes: req.body.notes,
     status: "requested",
   });
@@ -197,6 +188,83 @@ export const listCollectionRequests = async (req, res) => {
   res.json({ success: true, data: { collectionRequests } });
 };
 
+export const provideCollectionLocation = async (req, res) => {
+  const collectionRequest = await CollectionRequest.findOne({
+    _id: req.params.id,
+    donor: req.user._id,
+  });
+  if (!collectionRequest) {
+    throw httpError(404, "Collection request not found");
+  }
+  if (collectionRequest.status !== "accepted") {
+    throw httpError(409, "Pickup location can only be shared after a partner accepts the request");
+  }
+
+  const [location, donation, beneficiary] = await Promise.all([
+    Location.findOne({ _id: req.body.locationId, owner: req.user._id }),
+    Donation.findById(collectionRequest.donation),
+    Beneficiary.findById(collectionRequest.beneficiary).select("name user"),
+  ]);
+  if (!location) {
+    throw httpError(404, "Pickup location not found");
+  }
+  if (!donation || !beneficiary) {
+    throw httpError(404, "The collection request is missing its donation or partner");
+  }
+
+  const previousLocation = donation.location;
+  donation.location = location._id;
+  await donation.save();
+
+  let notificationEventId;
+  try {
+    const address = [
+      location.addressLine1,
+      location.addressLine2,
+      location.city,
+      location.state,
+      location.postalCode,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    notificationEventId = await createNotificationBatch([
+      {
+        recipient: beneficiary.user,
+        type: "collection_update",
+        title: "Pickup location shared",
+        message: `${req.user.fullName} shared the pickup location for the donation: ${address}.`,
+        resourceType: "donation",
+        resourceId: donation._id,
+      },
+    ]);
+  } catch (error) {
+    donation.location = previousLocation;
+    const rollbackResults = await Promise.allSettled([
+      donation.save(),
+      deleteNotificationBatch(notificationEventId),
+    ]);
+    const rollbackErrors = rollbackResults
+      .filter((result) => result.status === "rejected")
+      .map((result) => result.reason);
+    if (rollbackErrors.length > 0) {
+      throw new AggregateError(
+        [error, ...rollbackErrors],
+        "Pickup location update failed and rollback was incomplete",
+      );
+    }
+    throw error;
+  }
+
+  const updatedRequest = await CollectionRequest.findById(collectionRequest._id)
+    .populate({
+      path: "donation",
+      populate: [{ path: "location" }, { path: "items" }],
+    })
+    .populate("donor", "fullName email phone")
+    .populate("beneficiary", "name type");
+  res.json({ success: true, data: { collectionRequest: updatedRequest } });
+};
+
 const allowedTransitions = {
   requested: ["accepted", "cancelled", "declined"],
   accepted: ["scheduled", "cancelled"],
@@ -252,6 +320,15 @@ export const updateCollectionStatus = async (req, res) => {
     (!canCancel && !canAdvance)
   ) {
     throw httpError(400, "This collection status transition is not allowed");
+  }
+  if (
+    status === "scheduled" &&
+    !(await Donation.exists({
+      _id: collectionRequest.donation,
+      location: { $exists: true, $ne: null },
+    }))
+  ) {
+    throw httpError(409, "The donor must share a pickup location before scheduling collection");
   }
 
   const beneficiary = await Beneficiary.findById(collectionRequest.beneficiary)
